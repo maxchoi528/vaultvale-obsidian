@@ -23,9 +23,10 @@ __export(main_exports, {
   default: () => VaultValePlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian3 = require("obsidian");
+var import_obsidian4 = require("obsidian");
 
 // src/license.ts
+var import_obsidian = require("obsidian");
 var GUMROAD_CONFIG = {
   LIFETIME_PRODUCT_ID: "enrTEq73Ee43pHPNRufsEg==",
   MONTHLY_PRODUCT_ID: "WhnHrZG4NZk-9R_a_j0Hzw==",
@@ -96,17 +97,19 @@ async function verifyOwnerKey(candidate) {
     return false;
   }
 }
-var defaultTransport = {
+var gumroadRequestTransport = {
   async postForm(url, body) {
-    const res = await fetch(url, {
+    const res = await (0, import_obsidian.requestUrl)({
+      url,
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body
+      body,
+      throw: false
     });
-    return await res.json();
+    return res.json || JSON.parse(res.text || "{}");
   }
 };
-async function activateProLicense(rawKey, transport = defaultTransport) {
+async function activateProLicense(rawKey, transport = gumroadRequestTransport) {
   const trimmed = String(rawKey || "").trim();
   if (!trimmed) {
     return { ok: false, error: "Enter a Gumroad license key." };
@@ -179,7 +182,7 @@ async function activateProLicense(rawKey, transport = defaultTransport) {
   }
   return { ok: false, error: lastError };
 }
-async function maybeSilentReverify(current, transport = defaultTransport) {
+async function maybeSilentReverify(current, transport = gumroadRequestTransport) {
   if (!current.active || !current.licenseKey || current.isOwner || current.licenseKey === "OWNER-LOCAL" || current.productId === "owner-local") {
     return current;
   }
@@ -209,7 +212,7 @@ async function maybeSilentReverify(current, transport = defaultTransport) {
 }
 
 // src/settings.ts
-var import_obsidian = require("obsidian");
+var import_obsidian2 = require("obsidian");
 
 // src/palettes.ts
 var BIOMES = {
@@ -650,7 +653,7 @@ function resolveTimePhase(setting, date = /* @__PURE__ */ new Date()) {
 }
 
 // src/settings.ts
-var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
+var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
   constructor(app, plugin, host) {
     super(app, plugin);
     this.host = host;
@@ -661,18 +664,18 @@ var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
     containerEl.addClass("vv-settings");
     const settings = this.host.settings;
     const pro = isProActive(settings.license);
-    containerEl.createEl("h2", { text: "VaultVale \u2014 Homestead & Knowledge Cavern" });
+    new import_obsidian2.Setting(containerEl).setName("VaultVale \u2014 Homestead & Knowledge Cavern").setHeading();
     containerEl.createEl("p", {
       cls: "vv-settings-intro",
       text: "Everything runs 100% locally on your vault. Outbound network calls only happen when activating or verifying an optional Gumroad Pro license key."
     });
     const licBox = containerEl.createDiv({ cls: "vv-license-panel" });
-    licBox.createEl("div", {
+    licBox.createDiv({
       cls: "vv-license-status",
       text: pro ? `Pro Active \xB7 ${settings.license.planLabel}${settings.license.email ? ` (${settings.license.email})` : ""}` : "Free Core Active \xB7 Spring Meadow + Top 2 Strata + Postcard Export"
     });
     let enteredKey = "";
-    new import_obsidian.Setting(licBox).setName("Gumroad Pro License Key").setDesc(
+    new import_obsidian2.Setting(licBox).setName("Gumroad Pro License Key").setDesc(
       pro ? "All 6 biomes, unlimited deep strata mapping, offline WebAudio soundscape, custom decor, and 4K watermark-free postcards are unlocked." : "Unlocks all 6 biomes, custom folder-to-stratum mapping, offline campfire & rain WebAudio synth, homestead decor, and 4K watermark-free postcards across 3 devices."
     ).addText((text) => {
       text.setPlaceholder("XXXX-XXXX-XXXX-XXXX");
@@ -684,21 +687,21 @@ var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
         const res = await activateProLicense(enteredKey, this.host.getGumroadTransport());
         if (res.ok && res.state) {
           await this.host.saveAndRefresh({ license: res.state });
-          new import_obsidian.Notice(`VaultVale Pro activated (${res.state.planLabel}).`);
+          new import_obsidian2.Notice(`VaultVale Pro activated (${res.state.planLabel}).`);
           this.display();
         } else {
-          new import_obsidian.Notice(res.error || "License verification failed.");
+          new import_obsidian2.Notice(res.error || "License verification failed.");
         }
       });
     });
     if (pro) {
-      new import_obsidian.Setting(licBox).setName("Deactivate Device License").setDesc("Revert this device back to Free Core mode.").addButton((btn) => {
+      new import_obsidian2.Setting(licBox).setName("Deactivate Device License").setDesc("Revert this device back to Free Core mode.").addButton((btn) => {
         btn.setButtonText("Deactivate").onClick(async () => {
           await this.host.saveAndRefresh({
             license: createFreeLicenseState(),
             biome: "meadow"
           });
-          new import_obsidian.Notice("License cleared on this device.");
+          new import_obsidian2.Notice("License cleared on this device.");
           this.display();
         });
       });
@@ -719,7 +722,7 @@ var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
       moLink.target = "_blank";
       moLink.rel = "noopener noreferrer";
     }
-    new import_obsidian.Setting(containerEl).setName("Homestead Biome").setDesc("Choose your surface homestead & subterranean cavern palette.").addDropdown((drop) => {
+    new import_obsidian2.Setting(containerEl).setName("Homestead Biome").setDesc("Choose your surface homestead & subterranean cavern palette.").addDropdown((drop) => {
       Object.keys(BIOMES).forEach((id) => {
         const b = BIOMES[id];
         drop.addOption(id, b.proOnly && !pro ? `${b.name} (Pro)` : b.name);
@@ -729,13 +732,13 @@ var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
         const chosen = val;
         if (BIOMES[chosen].proOnly && !pro) {
           drop.setValue(settings.biome);
-          new import_obsidian.Notice(`${BIOMES[chosen].name} requires VaultVale Pro.`);
+          new import_obsidian2.Notice(`${BIOMES[chosen].name} requires VaultVale Pro.`);
           return;
         }
         await this.host.saveAndRefresh({ biome: chosen });
       });
     });
-    new import_obsidian.Setting(containerEl).setName("Pixel Companion").setDesc("Wandering creature beside your campfire and crops.").addDropdown((drop) => {
+    new import_obsidian2.Setting(containerEl).setName("Pixel Companion").setDesc("Wandering creature beside your campfire and crops.").addDropdown((drop) => {
       drop.addOption("fox", "Ember Fox");
       drop.addOption("owl", "Barn Owl");
       drop.addOption("wisp", "Moss Wisp");
@@ -745,7 +748,7 @@ var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
         await this.host.saveAndRefresh({ companion: val });
       });
     });
-    new import_obsidian.Setting(containerEl).setName("Sky Time-of-Day").setDesc("Auto follows your local system clock, or pin a specific lighting mood.").addDropdown((drop) => {
+    new import_obsidian2.Setting(containerEl).setName("Sky Time-of-Day").setDesc("Auto follows your local system clock, or pin a specific lighting mood.").addDropdown((drop) => {
       drop.addOption("auto", "Auto (System Clock)");
       drop.addOption("dawn", "Dawn");
       drop.addOption("day", "Daylight");
@@ -756,22 +759,22 @@ var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
         await this.host.saveAndRefresh({ timeOfDay: val });
       });
     });
-    new import_obsidian.Setting(containerEl).setName("Daily Word Goal").setDesc("Controls crop growth rate across your 4 daily homestead garden beds.").addSlider((sl) => {
-      sl.setLimits(100, 2e3, 50).setValue(settings.dailyWordGoal).setDynamicTooltip().onChange(async (val) => {
+    new import_obsidian2.Setting(containerEl).setName("Daily Word Goal").setDesc("Controls crop growth rate across your 4 daily homestead garden beds.").addSlider((sl) => {
+      sl.setLimits(100, 2e3, 50).setValue(settings.dailyWordGoal).onChange(async (val) => {
         await this.host.saveAndRefresh({ dailyWordGoal: val });
       });
     });
-    new import_obsidian.Setting(containerEl).setName("Hearth & Rain Audio Volume (Pro)").setDesc("Adjust offline WebAudio ambient synthesizer volume.").addSlider((sl) => {
-      sl.setLimits(0, 100, 5).setValue(Math.round(settings.soundVolume * 100)).setDynamicTooltip().onChange(async (val) => {
+    new import_obsidian2.Setting(containerEl).setName("Hearth & Rain Audio Volume (Pro)").setDesc("Adjust offline WebAudio ambient synthesizer volume.").addSlider((sl) => {
+      sl.setLimits(0, 100, 5).setValue(Math.round(settings.soundVolume * 100)).onChange(async (val) => {
         await this.host.saveAndRefresh({ soundVolume: val / 100 });
       });
     });
-    new import_obsidian.Setting(containerEl).setName("Homestead Porch Lanterns & Benches (Pro)").setDesc("Customize extra courtyard decorations placed beside your cabin.").addToggle((tog) => {
+    new import_obsidian2.Setting(containerEl).setName("Homestead Porch Lanterns & Benches (Pro)").setDesc("Customize extra courtyard decorations placed beside your cabin.").addToggle((tog) => {
       tog.setValue(settings.placedDecor.some((d) => d.kind === "lantern"));
       tog.onChange(async (on) => {
         if (!pro) {
           tog.setValue(false);
-          new import_obsidian.Notice("Custom homestead decor placement unlocks with VaultVale Pro.");
+          new import_obsidian2.Notice("Custom homestead decor placement unlocks with VaultVale Pro.");
           return;
         }
         const others = settings.placedDecor.filter((d) => d.kind !== "lantern");
@@ -781,9 +784,9 @@ var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
     });
     const folders = this.host.lastSnapshot.folderNames.slice(0, 4);
     if (folders.length > 0) {
-      containerEl.createEl("h3", { text: "Subterranean Folder Stratum Mapping (Pro)" });
+      new import_obsidian2.Setting(containerEl).setName("Subterranean Folder Stratum Mapping (Pro)").setHeading();
       for (const folder of folders) {
-        new import_obsidian.Setting(containerEl).setName(folder).setDesc("Pin which geological cavern depth hosts this folder landmark.").addDropdown((drop) => {
+        new import_obsidian2.Setting(containerEl).setName(folder).setDesc("Pin which geological cavern depth hosts this folder landmark.").addDropdown((drop) => {
           drop.addOption("0", "Stratum I (Loam)");
           drop.addOption("1", "Stratum II (Moss)");
           drop.addOption("2", "Stratum III (Grotto \xB7 Pro)");
@@ -792,7 +795,7 @@ var VaultValeSettingTab = class extends import_obsidian.PluginSettingTab {
           drop.setValue(cur !== void 0 ? String(cur) : "0");
           drop.onChange(async (val) => {
             if (!pro) {
-              new import_obsidian.Notice("Custom folder stratum mapping unlocks with VaultVale Pro.");
+              new import_obsidian2.Notice("Custom folder stratum mapping unlocks with VaultVale Pro.");
               drop.setValue("0");
               return;
             }
@@ -1013,7 +1016,7 @@ async function scanObsidianVault(app, settings) {
 }
 
 // src/view.ts
-var import_obsidian2 = require("obsidian");
+var import_obsidian3 = require("obsidian");
 
 // src/audio-synth.ts
 var CozyAudioSynth = class {
@@ -2188,7 +2191,7 @@ function createSvgIcon(paths, size = 16) {
   }
   return svg;
 }
-var VaultValeView = class extends import_obsidian2.ItemView {
+var VaultValeView = class extends import_obsidian3.ItemView {
   constructor(leaf, host, initialSnapshot) {
     super(leaf);
     this.renderer = null;
@@ -2213,7 +2216,9 @@ var VaultValeView = class extends import_obsidian2.ItemView {
       settings.focusCompletedSessions,
       settings.focusSparks,
       (fs) => this.handleFocusTick(fs),
-      (fs) => this.handleFocusComplete(fs)
+      (fs) => {
+        void this.handleFocusComplete(fs);
+      }
     );
   }
   getViewType() {
@@ -2256,17 +2261,19 @@ var VaultValeView = class extends import_obsidian2.ItemView {
     const settings = this.host.getSettings();
     const dataUrl = renderPostcardDataUrl(this.renderer, this.snapshot, settings);
     if (!dataUrl) {
-      new import_obsidian2.Notice("Unable to render postcard right now.");
+      new import_obsidian3.Notice("Unable to render postcard right now.");
       return;
     }
-    const a = document.createElement("a");
-    a.href = dataUrl;
     const safeVault = (this.snapshot.vaultName || "vault").toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
-    a.download = `vaultvale-${safeVault}-${settings.biome}.png`;
-    document.body.appendChild(a);
+    const a = this.contentEl.createEl("a", {
+      attr: {
+        href: dataUrl,
+        download: `vaultvale-${safeVault}-${settings.biome}.png`
+      }
+    });
     a.click();
     a.remove();
-    new import_obsidian2.Notice("Saved VaultVale pixel postcard PNG.");
+    new import_obsidian3.Notice("Saved VaultVale pixel postcard PNG.");
   }
   handleFocusTick(fs) {
     if (this.timerLabelEl) {
@@ -2288,7 +2295,7 @@ var VaultValeView = class extends import_obsidian2.ItemView {
       this.audioSynth.playCompletionChime();
     }
     this.updateMetricsBar();
-    new import_obsidian2.Notice(`Campfire Focus complete! Earned sparks (Total: ${fs.focusSparks}).`);
+    new import_obsidian3.Notice(`Campfire Focus complete! Earned sparks (Total: ${fs.focusSparks}).`);
   }
   renderShell() {
     const root = this.contentEl;
@@ -2328,18 +2335,20 @@ var VaultValeView = class extends import_obsidian2.ItemView {
       });
       if (settings.biome === bId) opt.selected = true;
     });
-    biomeSel.addEventListener("change", async () => {
-      const chosen = biomeSel.value;
-      const curSettings = this.host.getSettings();
-      const currentlyPro = isProActive(curSettings.license);
-      if (BIOMES[chosen].proOnly && !currentlyPro) {
-        biomeSel.value = curSettings.biome;
-        new import_obsidian2.Notice(`${BIOMES[chosen].name} is part of VaultVale Pro. Opening settings...`);
-        this.host.openPluginSettings();
-        return;
-      }
-      await this.host.saveSettings({ biome: chosen });
-      this.syncRenderer();
+    biomeSel.addEventListener("change", () => {
+      void (async () => {
+        const chosen = biomeSel.value;
+        const curSettings = this.host.getSettings();
+        const currentlyPro = isProActive(curSettings.license);
+        if (BIOMES[chosen].proOnly && !currentlyPro) {
+          biomeSel.value = curSettings.biome;
+          new import_obsidian3.Notice(`${BIOMES[chosen].name} is part of VaultVale Pro. Opening settings...`);
+          this.host.openPluginSettings();
+          return;
+        }
+        await this.host.saveSettings({ biome: chosen });
+        this.syncRenderer();
+      })();
     });
     this.biomeSelectEl = biomeSel;
     this.audioBtnEl = controls.createEl("button", { cls: "vv-icon-btn" });
@@ -2352,7 +2361,7 @@ var VaultValeView = class extends import_obsidian2.ItemView {
     this.audioBtnEl.addEventListener("click", () => {
       const cur = this.host.getSettings();
       if (!isProActive(cur.license)) {
-        new import_obsidian2.Notice("Offline WebAudio Hearth & Rain Soundscape is a Pro feature.");
+        new import_obsidian3.Notice("Offline WebAudio Hearth & Rain Soundscape is a Pro feature.");
         this.host.openPluginSettings();
         return;
       }
@@ -2379,7 +2388,9 @@ var VaultValeView = class extends import_obsidian2.ItemView {
     refreshBtn.appendChild(
       createSvgIcon(["M21 12a9 9 0 1 1-2.64-6.36", "M21 3v6h-6"], 15)
     );
-    refreshBtn.addEventListener("click", () => this.refreshFromVault());
+    refreshBtn.addEventListener("click", () => {
+      void this.refreshFromVault();
+    });
     const gearBtn = controls.createEl("button", { cls: "vv-icon-btn" });
     gearBtn.type = "button";
     gearBtn.setAttribute("aria-label", "VaultVale Settings & License");
@@ -2414,23 +2425,25 @@ var VaultValeView = class extends import_obsidian2.ItemView {
     this.canvasEl.addEventListener("pointerleave", () => {
       this.renderer?.setHoveredId(null);
     });
-    this.canvasEl.addEventListener("click", async (ev) => {
-      if (!this.renderer) return;
-      const hit = this.renderer.hitTestClientPoint(ev.clientX, ev.clientY);
-      if (!hit) return;
-      this.showInspector(hit);
-      if (hit.id === "campfire") {
-        this.focusCtrl.toggle();
-        return;
-      }
-      if (hit.lockedPro) {
-        new import_obsidian2.Notice("Deep Cavern strata (III & IV) unlock with VaultVale Pro.");
-        this.host.openPluginSettings();
-        return;
-      }
-      if (hit.notePath) {
-        await this.host.openNote(hit.notePath);
-      }
+    this.canvasEl.addEventListener("click", (ev) => {
+      void (async () => {
+        if (!this.renderer) return;
+        const hit = this.renderer.hitTestClientPoint(ev.clientX, ev.clientY);
+        if (!hit) return;
+        this.showInspector(hit);
+        if (hit.id === "campfire") {
+          this.focusCtrl.toggle();
+          return;
+        }
+        if (hit.lockedPro) {
+          new import_obsidian3.Notice("Deep Cavern strata (III & IV) unlock with VaultVale Pro.");
+          this.host.openPluginSettings();
+          return;
+        }
+        if (hit.notePath) {
+          await this.host.openNote(hit.notePath);
+        }
+      })();
     });
     const inspector = root.createDiv({ cls: "vv-inspector" });
     const textCol = inspector.createDiv({ cls: "vv-inspector-copy" });
@@ -2448,19 +2461,21 @@ var VaultValeView = class extends import_obsidian2.ItemView {
     });
     this.inspectorBtnEl.type = "button";
     this.inspectorBtnEl.hidden = true;
-    this.inspectorBtnEl.addEventListener("click", async () => {
-      if (!this.selectedTarget) return;
-      if (this.selectedTarget.lockedPro) {
-        this.host.openPluginSettings();
-        return;
-      }
-      if (this.selectedTarget.id === "campfire") {
-        this.focusCtrl.toggle();
-        return;
-      }
-      if (this.selectedTarget.notePath) {
-        await this.host.openNote(this.selectedTarget.notePath);
-      }
+    this.inspectorBtnEl.addEventListener("click", () => {
+      void (async () => {
+        if (!this.selectedTarget) return;
+        if (this.selectedTarget.lockedPro) {
+          this.host.openPluginSettings();
+          return;
+        }
+        if (this.selectedTarget.id === "campfire") {
+          this.focusCtrl.toggle();
+          return;
+        }
+        if (this.selectedTarget.notePath) {
+          await this.host.openNote(this.selectedTarget.notePath);
+        }
+      })();
     });
     const footerStrip = root.createDiv({ cls: "vv-subbar" });
     const compWrap = footerStrip.createDiv({ cls: "vv-subbar-group" });
@@ -2471,11 +2486,13 @@ var VaultValeView = class extends import_obsidian2.ItemView {
         text: cid.charAt(0).toUpperCase() + cid.slice(1)
       });
       btn.type = "button";
-      btn.addEventListener("click", async () => {
-        compWrap.querySelectorAll(".vv-chip").forEach((el) => el.classList.remove("is-selected"));
-        btn.classList.add("is-selected");
-        await this.host.saveSettings({ companion: cid });
-        this.syncRenderer();
+      btn.addEventListener("click", () => {
+        void (async () => {
+          compWrap.querySelectorAll(".vv-chip").forEach((el) => el.classList.remove("is-selected"));
+          btn.classList.add("is-selected");
+          await this.host.saveSettings({ companion: cid });
+          this.syncRenderer();
+        })();
       });
     });
     const skyWrap = footerStrip.createDiv({ cls: "vv-subbar-group" });
@@ -2486,11 +2503,13 @@ var VaultValeView = class extends import_obsidian2.ItemView {
         text: tp.charAt(0).toUpperCase() + tp.slice(1)
       });
       btn.type = "button";
-      btn.addEventListener("click", async () => {
-        skyWrap.querySelectorAll(".vv-chip").forEach((el) => el.classList.remove("is-selected"));
-        btn.classList.add("is-selected");
-        await this.host.saveSettings({ timeOfDay: tp });
-        this.syncRenderer();
+      btn.addEventListener("click", () => {
+        void (async () => {
+          skyWrap.querySelectorAll(".vv-chip").forEach((el) => el.classList.remove("is-selected"));
+          btn.classList.add("is-selected");
+          await this.host.saveSettings({ timeOfDay: tp });
+          this.syncRenderer();
+        })();
       });
     });
     if (typeof ResizeObserver !== "undefined") {
@@ -2589,7 +2608,7 @@ var LANTERN_SVG = `
   <path d="M5 19h14" />
 </svg>
 `;
-var VaultValePlugin = class extends import_obsidian3.Plugin {
+var VaultValePlugin = class extends import_obsidian4.Plugin {
   constructor() {
     super(...arguments);
     this.settings = { ...DEFAULT_SETTINGS };
@@ -2612,7 +2631,7 @@ var VaultValePlugin = class extends import_obsidian3.Plugin {
   }
   async onload() {
     await this.loadSettings();
-    (0, import_obsidian3.addIcon)("vaultvale-lantern", LANTERN_SVG);
+    (0, import_obsidian4.addIcon)("vaultvale-lantern", LANTERN_SVG);
     this.registerView(VIEW_TYPE_VAULTVALE, (leaf) => {
       return new VaultValeView(leaf, this, this.lastSnapshot);
     });
@@ -2620,7 +2639,7 @@ var VaultValePlugin = class extends import_obsidian3.Plugin {
       void this.activateWorldView();
     });
     this.addCommand({
-      id: "open-vaultvale-world",
+      id: "open-world",
       name: "Open Homestead & Subterranean Cavern",
       callback: () => void this.activateWorldView()
     });
@@ -2633,7 +2652,7 @@ var VaultValePlugin = class extends import_obsidian3.Plugin {
       }
     });
     this.addCommand({
-      id: "export-vaultvale-postcard",
+      id: "export-postcard",
       name: "Export Knowledge World Pixel Postcard PNG",
       callback: async () => {
         await this.activateWorldView();
@@ -2693,7 +2712,7 @@ var VaultValePlugin = class extends import_obsidian3.Plugin {
     try {
       await this.app.workspace.openLinkText(notePath, "", false);
     } catch {
-      new import_obsidian3.Notice(`Could not locate note: ${notePath}`);
+      new import_obsidian4.Notice(`Could not locate note: ${notePath}`);
     }
   }
   openPluginSettings() {
@@ -2704,26 +2723,7 @@ var VaultValePlugin = class extends import_obsidian3.Plugin {
     }
   }
   getGumroadTransport() {
-    return {
-      async postForm(url, body) {
-        if (typeof import_obsidian3.requestUrl === "function") {
-          const res2 = await (0, import_obsidian3.requestUrl)({
-            url,
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body,
-            throw: false
-          });
-          return res2.json || JSON.parse(res2.text || "{}");
-        }
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body
-        });
-        return await res.json();
-      }
-    };
+    return gumroadRequestTransport;
   }
   getActiveViews() {
     return this.app.workspace.getLeavesOfType(VIEW_TYPE_VAULTVALE).map((leaf) => leaf.view).filter((v) => v instanceof VaultValeView);

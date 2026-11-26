@@ -38,7 +38,9 @@ export class VaultValeSettingTab extends PluginSettingTab {
     const settings = this.host.settings;
     const pro = isProActive(settings.license);
 
-    containerEl.createEl('h2', { text: 'VaultVale — Homestead & Knowledge Cavern' });
+    new Setting(containerEl)
+      .setName('VaultVale — Homestead & Knowledge Cavern')
+      .setHeading();
     containerEl.createEl('p', {
       cls: 'vv-settings-intro',
       text: 'Everything runs 100% locally on your vault. Outbound network calls only happen when activating or verifying an optional Gumroad Pro license key.'
@@ -46,7 +48,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
 
     // 1. Pro License Card inside Settings (transparent, zero popups elsewhere)
     const licBox = containerEl.createDiv({ cls: 'vv-license-panel' });
-    licBox.createEl('div', {
+    licBox.createDiv({
       cls: 'vv-license-status',
       text: pro
         ? `Pro Active · ${settings.license.planLabel}${settings.license.email ? ` (${settings.license.email})` : ''}`
@@ -169,7 +171,6 @@ export class VaultValeSettingTab extends PluginSettingTab {
       .addSlider((sl) => {
         sl.setLimits(100, 2000, 50)
           .setValue(settings.dailyWordGoal)
-          .setDynamicTooltip()
           .onChange(async (val) => {
             await this.host.saveAndRefresh({ dailyWordGoal: val });
           });
@@ -182,7 +183,6 @@ export class VaultValeSettingTab extends PluginSettingTab {
       .addSlider((sl) => {
         sl.setLimits(0, 100, 5)
           .setValue(Math.round(settings.soundVolume * 100))
-          .setDynamicTooltip()
           .onChange(async (val) => {
             await this.host.saveAndRefresh({ soundVolume: val / 100 });
           });
@@ -208,7 +208,9 @@ export class VaultValeSettingTab extends PluginSettingTab {
     // 4. Pro Folder-to-Stratum Mapping
     const folders = this.host.lastSnapshot.folderNames.slice(0, 4);
     if (folders.length > 0) {
-      containerEl.createEl('h3', { text: 'Subterranean Folder Stratum Mapping (Pro)' });
+      new Setting(containerEl)
+        .setName('Subterranean Folder Stratum Mapping (Pro)')
+        .setHeading();
       for (const folder of folders) {
         new Setting(containerEl)
           .setName(folder)

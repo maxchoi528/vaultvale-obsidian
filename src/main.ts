@@ -1,5 +1,10 @@
-import { Notice, Plugin, TAbstractFile, addIcon, requestUrl } from 'obsidian';
-import { GumroadTransport, createFreeLicenseState, maybeSilentReverify } from './license';
+import { Notice, Plugin, TAbstractFile, addIcon } from 'obsidian';
+import {
+  GumroadTransport,
+  createFreeLicenseState,
+  gumroadRequestTransport,
+  maybeSilentReverify
+} from './license';
 import { VaultValeSettingTab, VaultValeSettingsHost } from './settings';
 import { VaultSnapshot, VaultValeSettings } from './types';
 import { scanObsidianVault } from './vault-scanner';
@@ -63,7 +68,7 @@ export default class VaultValePlugin extends Plugin implements VaultValeSettings
     });
 
     this.addCommand({
-      id: 'open-vaultvale-world',
+      id: 'open-world',
       name: 'Open Homestead & Subterranean Cavern',
       callback: () => void this.activateWorldView()
     });
@@ -78,7 +83,7 @@ export default class VaultValePlugin extends Plugin implements VaultValeSettings
     });
 
     this.addCommand({
-      id: 'export-vaultvale-postcard',
+      id: 'export-postcard',
       name: 'Export Knowledge World Pixel Postcard PNG',
       callback: async () => {
         await this.activateWorldView();
@@ -164,26 +169,7 @@ export default class VaultValePlugin extends Plugin implements VaultValeSettings
   }
 
   getGumroadTransport(): GumroadTransport {
-    return {
-      async postForm(url: string, body: string): Promise<Record<string, unknown>> {
-        if (typeof requestUrl === 'function') {
-          const res = await requestUrl({
-            url,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body,
-            throw: false
-          });
-          return (res.json || JSON.parse(res.text || '{}')) as Record<string, unknown>;
-        }
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body
-        });
-        return (await res.json()) as Record<string, unknown>;
-      }
-    };
+    return gumroadRequestTransport;
   }
 
   private getActiveViews(): VaultValeView[] {

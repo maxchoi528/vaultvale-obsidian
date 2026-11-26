@@ -141,6 +141,10 @@
       this.info.createDiv({ cls: 'setting-item-description', text: desc });
       return this;
     }
+    setHeading() {
+      this.row.classList.add('setting-item-heading');
+      return this;
+    }
     addText(cb) {
       const input = this.control.createEl('input');
       input.type = 'text';

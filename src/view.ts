@@ -76,7 +76,9 @@ export class VaultValeView extends ItemView {
       settings.focusCompletedSessions,
       settings.focusSparks,
       (fs) => this.handleFocusTick(fs),
-      (fs) => this.handleFocusComplete(fs)
+      (fs) => {
+        void this.handleFocusComplete(fs);
+      }
     );
   }
 
@@ -130,11 +132,13 @@ export class VaultValeView extends ItemView {
       new Notice('Unable to render postcard right now.');
       return;
     }
-    const a = document.createElement('a');
-    a.href = dataUrl;
     const safeVault = (this.snapshot.vaultName || 'vault').toLowerCase().replace(/[^a-z0-9-_]+/g, '-');
-    a.download = `vaultvale-${safeVault}-${settings.biome}.png`;
-    document.body.appendChild(a);
+    const a = this.contentEl.createEl('a', {
+      attr: {
+        href: dataUrl,
+        download: `vaultvale-${safeVault}-${settings.biome}.png`
+      }
+    });
     a.click();
     a.remove();
     new Notice('Saved VaultVale pixel postcard PNG.');
@@ -212,18 +216,20 @@ export class VaultValeView extends ItemView {
       });
       if (settings.biome === bId) opt.selected = true;
     });
-    biomeSel.addEventListener('change', async () => {
-      const chosen = biomeSel.value as BiomeId;
-      const curSettings = this.host.getSettings();
-      const currentlyPro = isProActive(curSettings.license);
-      if (BIOMES[chosen].proOnly && !currentlyPro) {
-        biomeSel.value = curSettings.biome;
-        new Notice(`${BIOMES[chosen].name} is part of VaultVale Pro. Opening settings...`);
-        this.host.openPluginSettings();
-        return;
-      }
-      await this.host.saveSettings({ biome: chosen });
-      this.syncRenderer();
+    biomeSel.addEventListener('change', () => {
+      void (async () => {
+        const chosen = biomeSel.value as BiomeId;
+        const curSettings = this.host.getSettings();
+        const currentlyPro = isProActive(curSettings.license);
+        if (BIOMES[chosen].proOnly && !currentlyPro) {
+          biomeSel.value = curSettings.biome;
+          new Notice(`${BIOMES[chosen].name} is part of VaultVale Pro. Opening settings...`);
+          this.host.openPluginSettings();
+          return;
+        }
+        await this.host.saveSettings({ biome: chosen });
+        this.syncRenderer();
+      })();
     });
     this.biomeSelectEl = biomeSel;
 
@@ -269,7 +275,9 @@ export class VaultValeView extends ItemView {
     refreshBtn.appendChild(
       createSvgIcon(['M21 12a9 9 0 1 1-2.64-6.36', 'M21 3v6h-6'], 15)
     );
-    refreshBtn.addEventListener('click', () => this.refreshFromVault());
+    refreshBtn.addEventListener('click', () => {
+      void this.refreshFromVault();
+    });
 
     // Settings button
     const gearBtn = controls.createEl('button', { cls: 'vv-icon-btn' });
@@ -312,23 +320,25 @@ export class VaultValeView extends ItemView {
       this.renderer?.setHoveredId(null);
     });
 
-    this.canvasEl.addEventListener('click', async (ev) => {
-      if (!this.renderer) return;
-      const hit = this.renderer.hitTestClientPoint(ev.clientX, ev.clientY);
-      if (!hit) return;
-      this.showInspector(hit);
-      if (hit.id === 'campfire') {
-        this.focusCtrl.toggle();
-        return;
-      }
-      if (hit.lockedPro) {
-        new Notice('Deep Cavern strata (III & IV) unlock with VaultVale Pro.');
-        this.host.openPluginSettings();
-        return;
-      }
-      if (hit.notePath) {
-        await this.host.openNote(hit.notePath);
-      }
+    this.canvasEl.addEventListener('click', (ev) => {
+      void (async () => {
+        if (!this.renderer) return;
+        const hit = this.renderer.hitTestClientPoint(ev.clientX, ev.clientY);
+        if (!hit) return;
+        this.showInspector(hit);
+        if (hit.id === 'campfire') {
+          this.focusCtrl.toggle();
+          return;
+        }
+        if (hit.lockedPro) {
+          new Notice('Deep Cavern strata (III & IV) unlock with VaultVale Pro.');
+          this.host.openPluginSettings();
+          return;
+        }
+        if (hit.notePath) {
+          await this.host.openNote(hit.notePath);
+        }
+      })();
     });
 
     // 3. Bottom Inspector Bar (Shows clicked/hovered note, folder, crop, or focus hint)
@@ -349,19 +359,21 @@ export class VaultValeView extends ItemView {
     });
     this.inspectorBtnEl.type = 'button';
     this.inspectorBtnEl.hidden = true;
-    this.inspectorBtnEl.addEventListener('click', async () => {
-      if (!this.selectedTarget) return;
-      if (this.selectedTarget.lockedPro) {
-        this.host.openPluginSettings();
-        return;
-      }
-      if (this.selectedTarget.id === 'campfire') {
-        this.focusCtrl.toggle();
-        return;
-      }
-      if (this.selectedTarget.notePath) {
-        await this.host.openNote(this.selectedTarget.notePath);
-      }
+    this.inspectorBtnEl.addEventListener('click', () => {
+      void (async () => {
+        if (!this.selectedTarget) return;
+        if (this.selectedTarget.lockedPro) {
+          this.host.openPluginSettings();
+          return;
+        }
+        if (this.selectedTarget.id === 'campfire') {
+          this.focusCtrl.toggle();
+          return;
+        }
+        if (this.selectedTarget.notePath) {
+          await this.host.openNote(this.selectedTarget.notePath);
+        }
+      })();
     });
 
     // Quick-switch pills for Companion & Time-of-Day inside compact footer
@@ -374,11 +386,13 @@ export class VaultValeView extends ItemView {
         text: cid.charAt(0).toUpperCase() + cid.slice(1)
       });
       btn.type = 'button';
-      btn.addEventListener('click', async () => {
-        compWrap.querySelectorAll('.vv-chip').forEach((el) => el.classList.remove('is-selected'));
-        btn.classList.add('is-selected');
-        await this.host.saveSettings({ companion: cid });
-        this.syncRenderer();
+      btn.addEventListener('click', () => {
+        void (async () => {
+          compWrap.querySelectorAll('.vv-chip').forEach((el) => el.classList.remove('is-selected'));
+          btn.classList.add('is-selected');
+          await this.host.saveSettings({ companion: cid });
+          this.syncRenderer();
+        })();
       });
     });
 
@@ -390,11 +404,13 @@ export class VaultValeView extends ItemView {
         text: tp.charAt(0).toUpperCase() + tp.slice(1)
       });
       btn.type = 'button';
-      btn.addEventListener('click', async () => {
-        skyWrap.querySelectorAll('.vv-chip').forEach((el) => el.classList.remove('is-selected'));
-        btn.classList.add('is-selected');
-        await this.host.saveSettings({ timeOfDay: tp });
-        this.syncRenderer();
+      btn.addEventListener('click', () => {
+        void (async () => {
+          skyWrap.querySelectorAll('.vv-chip').forEach((el) => el.classList.remove('is-selected'));
+          btn.classList.add('is-selected');
+          await this.host.saveSettings({ timeOfDay: tp });
+          this.syncRenderer();
+        })();
       });
     });
 

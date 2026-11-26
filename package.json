@@ -1,6 +1,6 @@
 {
   "name": "vaultvale",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Turn your Obsidian vault into a living 16-bit pixel homestead and subterranean knowledge cavern.",
   "main": "main.js",
   "scripts": {

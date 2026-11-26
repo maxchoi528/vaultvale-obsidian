@@ -1,3 +1,4 @@
+import { requestUrl } from 'obsidian';
 import { LicenseState } from './types';
 
 /**
@@ -87,20 +88,22 @@ export interface GumroadTransport {
   postForm(url: string, body: string): Promise<Record<string, unknown>>;
 }
 
-const defaultTransport: GumroadTransport = {
+export const gumroadRequestTransport: GumroadTransport = {
   async postForm(url: string, body: string): Promise<Record<string, unknown>> {
-    const res = await fetch(url, {
+    const res = await requestUrl({
+      url,
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body
+      body,
+      throw: false
     });
-    return (await res.json()) as Record<string, unknown>;
+    return (res.json || JSON.parse(res.text || '{}')) as Record<string, unknown>;
   }
 };
 
 export async function activateProLicense(
   rawKey: string,
-  transport: GumroadTransport = defaultTransport
+  transport: GumroadTransport = gumroadRequestTransport
 ): Promise<{ ok: boolean; state?: LicenseState; error?: string }> {
   // Trim WITHOUT uppercasing before checking case-sensitive PBKDF2 owner hash
   const trimmed = String(rawKey || '').trim();
@@ -184,7 +187,7 @@ export async function activateProLicense(
 
 export async function maybeSilentReverify(
   current: LicenseState,
-  transport: GumroadTransport = defaultTransport
+  transport: GumroadTransport = gumroadRequestTransport
 ): Promise<LicenseState> {
   if (!current.active || !current.licenseKey || current.isOwner || current.licenseKey === 'OWNER-LOCAL' || current.productId === 'owner-local') {
     return current;

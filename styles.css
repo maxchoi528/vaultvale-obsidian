@@ -131,7 +131,7 @@ body.theme-dark .vv-root,
 }
 
 .vv-timer-readout {
-  font-family: var(--font-monospace, ui-monospace, monospace);
+  font-family: var(--font-monospace, monospace);
   font-variant-numeric: tabular-nums;
   font-size: 12.5px;
   font-weight: 600;
@@ -247,7 +247,6 @@ body.theme-dark .vv-root,
 .vv-canvas {
   display: block;
   image-rendering: pixelated;
-  image-rendering: crisp-edges;
   max-width: 100%;
   height: auto;
 }
