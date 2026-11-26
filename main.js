@@ -664,7 +664,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
     containerEl.addClass("vv-settings");
     const settings = this.host.settings;
     const pro = isProActive(settings.license);
-    new import_obsidian2.Setting(containerEl).setName("VaultVale \u2014 Homestead & Knowledge Cavern").setHeading();
+    new import_obsidian2.Setting(containerEl).setName("Homestead & Knowledge Cavern").setHeading();
     containerEl.createEl("p", {
       cls: "vv-settings-intro",
       text: "Everything runs 100% locally on your vault. Outbound network calls only happen when activating or verifying an optional Gumroad Pro license key."

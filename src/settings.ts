@@ -39,7 +39,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
     const pro = isProActive(settings.license);
 
     new Setting(containerEl)
-      .setName('VaultVale — Homestead & Knowledge Cavern')
+      .setName('Homestead & Knowledge Cavern')
       .setHeading();
     containerEl.createEl('p', {
       cls: 'vv-settings-intro',
