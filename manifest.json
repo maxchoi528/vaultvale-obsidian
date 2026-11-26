@@ -1,0 +1,11 @@
+{
+  "id": "vaultvale",
+  "name": "VaultVale",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Turn your vault into a living 16-bit pixel homestead & subterranean cavern. Grow crops from daily notes and explore folder strata.",
+  "author": "HearthCraft Lab",
+  "authorUrl": "https://vaultvale.pages.dev/",
+  "fundingUrl": "https://yujun57.gumroad.com/l/vaultvale-pro-lifetime",
+  "isDesktopOnly": false
+}

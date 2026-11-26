@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VaultVale — Obsidian Plugin Visual Harness</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <style>
+    :root {
+      --font-interface: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-monospace: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --background-primary: #ffffff;
+      --background-secondary: #f4f1ea;
+      --background-modifier-border: #d4cab8;
+      --text-normal: #241912;
+      --text-muted: #665142;
+      --interactive-accent: #3d6f36;
+      --text-on-accent: #ffffff;
+    }
+    body.theme-dark {
+      --background-primary: #141a24;
+      --background-secondary: #1b2332;
+      --background-modifier-border: #2e3b52;
+      --text-normal: #ede5d4;
+      --text-muted: #9eb0c7;
+      --interactive-accent: #38bdf8;
+      --text-on-accent: #0c1420;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--background-primary);
+      color: var(--text-normal);
+      font-family: var(--font-interface);
+    }
+    .ob-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    .ob-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--background-modifier-border);
+      background: var(--background-secondary);
+      font-size: 12px;
+    }
+    .ob-topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ob-btn {
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--background-modifier-border);
+      background: var(--background-primary);
+      color: var(--text-normal);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    #vv-leaf-host {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+    #vv-notice-toast {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 999;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #2b1b12;
+      color: #f5ead7;
+      font-size: 12.5px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    }
+    #vv-settings-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(12, 16, 24, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #vv-settings-modal[hidden] { display: none; }
+    .ob-modal-card {
+      width: min(680px, 100%);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--background-primary);
+      color: var(--text-normal);
+      border: 1px solid var(--background-modifier-border);
+      border-radius: 10px;
+      padding: 18px 22px;
+    }
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--background-modifier-border);
+    }
+    .setting-item-name { font-weight: 600; font-size: 13.5px; }
+    .setting-item-description { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .mod-cta {
+      background: var(--interactive-accent);
+      color: var(--text-on-accent);
+      border: 0;
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="theme-light">
+  <div class="ob-shell">
+    <div class="ob-topbar">
+      <strong id="vv-opened-note-banner">Obsidian Sandbox · HearthStudy</strong>
+      <div class="ob-topbar-actions">
+        <button type="button" id="ob-theme-toggle" class="ob-btn">Toggle Dark Mode</button>
+      </div>
+    </div>
+    <div id="vv-leaf-host"></div>
+  </div>
+  <div id="vv-notice-toast" hidden></div>
+  <div id="vv-settings-modal" hidden>
+    <div class="ob-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong>Obsidian Plugin Settings</strong>
+        <button type="button" id="vv-settings-close" class="ob-btn">Close</button>
+      </div>
+      <div id="vv-settings-body"></div>
+    </div>
+  </div>
+
+  <script src="./mock-obsidian.js"></script>
+  <script>
+    window.module = { exports: {} };
+    window.exports = window.module.exports;
+    window.require = function (id) {
+      if (id === 'obsidian') return window.__MOCK_OBSIDIAN__;
+      throw new Error('Unexpected require: ' + id);
+    };
+  </script>
+  <script src="../main.js"></script>
+  <script>
+    (async function boot() {
+      const PluginClass = window.module.exports.default || window.module.exports;
+      const manifestResp = await fetch('../manifest.json');
+      const manifest = await manifestResp.json();
+      const plugin = new PluginClass(window.__MOCK_APP__, manifest);
+      window.__VV_PLUGIN__ = plugin;
+      await plugin.onload();
+      const host = document.getElementById('vv-leaf-host');
+      const view = window.__VV_VIEW_FACTORY__.factory({ container: host });
+      window.__VV_VIEW__ = view;
+      window.__MOCK_APP__.workspace.getLeavesOfType = (t) => (t === window.__VV_VIEW_FACTORY__.type ? [{ view }] : []);
+      await view.onOpen();
+      document.getElementById('ob-theme-toggle').addEventListener('click', () => {
+        document.body.classList.toggle('theme-dark');
+        document.body.classList.toggle('theme-light');
+      });
+      document.getElementById('vv-settings-close').addEventListener('click', () => {
+        document.getElementById('vv-settings-modal').hidden = true;
+      });
+    })();
+  </script>
+</body>
+</html>
