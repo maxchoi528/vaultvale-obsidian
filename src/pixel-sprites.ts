@@ -137,6 +137,26 @@ export function drawPineSprite(
   biome: BiomeDefinition
 ): void {
   pxRect(ctx, cx - 1, baseY - 4, 2, 4, biome.woodDark);
+  if (biome.id === 'blossom' || biome.id === 'autumn') {
+    const crownY = baseY - Math.max(10, Math.round(height * 0.62));
+    const r = Math.max(5, Math.round(height * 0.36));
+    for (let dy = -r; dy <= r - 2; dy++) {
+      const span = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
+      pxRect(ctx, cx - span, crownY + dy, span * 2 + 1, 1, biome.treeDark);
+      pxRect(ctx, cx - span, crownY + dy, Math.max(2, Math.round(span * 1.4)), 1, biome.treeMid);
+      if (dy < 0 && span >= 2) {
+        pxRect(ctx, cx - span + 1, crownY + dy, Math.max(1, Math.round(span * 0.85)), 1, biome.treeLight);
+      }
+    }
+    if (biome.id === 'blossom') {
+      pxRect(ctx, cx - 2, baseY - 1, 1, 1, '#fbcfe8');
+      pxRect(ctx, cx + 3, baseY - 1, 2, 1, '#f9a8d4');
+    } else {
+      pxRect(ctx, cx - 3, baseY - 1, 2, 1, '#e39638');
+      pxRect(ctx, cx + 2, baseY - 1, 2, 1, '#b55628');
+    }
+    return;
+  }
   const tiers = Math.max(3, Math.floor(height / 5));
   for (let t = 0; t < tiers; t++) {
     const ty = baseY - 3 - t * 4;
@@ -149,7 +169,13 @@ export function drawPineSprite(
       if (rw >= 2 && dy <= 2) {
         pxRect(ctx, cx - rw + 1, y, Math.max(1, Math.floor(rw / 2)), 1, biome.treeLight);
       }
+      if (biome.id === 'winter' && dy === 3) {
+        pxRect(ctx, cx - rw, y, rw * 2 + 1, 1, '#e8f4fa');
+      }
     }
+  }
+  if (biome.id === 'winter') {
+    pxRect(ctx, cx - 1, baseY - 3 - tiers * 4, 2, 2, '#f8fafc');
   }
 }
 
@@ -191,6 +217,11 @@ export function drawHomesteadCottage(
     const py = wallTop - roofRows + ry;
     pxRect(ctx, rx, py, rw, 1, ry % 2 === 0 ? biome.roofMid : biome.roofDark);
     pxRect(ctx, rx, py, Math.max(2, Math.floor(rw * 0.35)), 1, biome.roofLight);
+    if (biome.id === 'winter' && (ry < 3 || ry === roofRows - 1)) {
+      pxRect(ctx, rx, py, rw, 1, ry === roofRows - 1 ? '#e2f1f8' : '#f8fafc');
+    } else if (biome.id === 'winter' && ry % 3 === 0) {
+      pxRect(ctx, rx + 1, py, Math.max(2, Math.floor(rw * 0.55)), 1, '#dbeafe');
+    }
   }
 
   // Tier 3 Observatory cupola / dormer spire

@@ -113,9 +113,21 @@ export function buildSnapshotFromRecords(
     return 0;
   };
 
+  let todayCompletedTasks = 0;
+  let todayOpenTasks = 0;
+  for (const rec of records) {
+    if (rec.mtime >= todayCutoff) {
+      todayCompletedTasks += rec.completedTasks;
+      todayOpenTasks += rec.openTasks;
+    }
+  }
+  const hasTodayTasks = todayCompletedTasks + todayOpenTasks > 0;
+  const taskDone = hasTodayTasks ? todayCompletedTasks : completedTasks;
+  const taskTotal = hasTodayTasks ? (todayCompletedTasks + todayOpenTasks) : (completedTasks + openTasks);
+
   const cropMetrics = [
     { label: 'Daily Words', ratio: todayWords / goal, notePath: recentSorted[0]?.path },
-    { label: 'Completed Tasks', ratio: completedTasks / Math.max(4, completedTasks + openTasks || 4), notePath: recentSorted[1]?.path || recentSorted[0]?.path },
+    { label: hasTodayTasks ? 'Today Tasks' : 'Completed Tasks', ratio: taskDone / Math.max(4, taskTotal || 4), notePath: recentSorted[1]?.path || recentSorted[0]?.path },
     { label: 'Writing Streak', ratio: streakDays / 7, notePath: recentSorted[2]?.path || recentSorted[0]?.path },
     { label: 'Vault Harvest', ratio: totalWords / 4000, notePath: recentSorted[3]?.path || recentSorted[0]?.path }
   ];
@@ -228,9 +240,9 @@ export async function scanObsidianVault(app: App, settings: VaultValeSettings): 
     }
   }
 
-  // Cap synchronous body reads at 250 most-recent notes to stay instantaneous even on huge 10k-note vaults
+  // Cap synchronous body reads at 600 most-recent notes to stay instantaneous even on huge 10k-note vaults
   const sortedByMtime = [...files].sort((a, b) => (b.stat?.mtime || 0) - (a.stat?.mtime || 0));
-  const sampled = sortedByMtime.slice(0, 250);
+  const sampled = sortedByMtime.slice(0, 600);
 
   const records: NoteRecord[] = [];
   for (let i = 0; i < sortedByMtime.length; i++) {

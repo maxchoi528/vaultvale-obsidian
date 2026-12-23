@@ -206,7 +206,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
       });
 
     // 4. Pro Folder-to-Stratum Mapping
-    const folders = this.host.lastSnapshot.folderNames.slice(0, 4);
+    const folders = this.host.lastSnapshot.folderNames.slice(0, 12);
     if (folders.length > 0) {
       new Setting(containerEl)
         .setName('Subterranean Folder Stratum Mapping (Pro)')

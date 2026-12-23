@@ -782,7 +782,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
         await this.host.saveAndRefresh({ placedDecor: others });
       });
     });
-    const folders = this.host.lastSnapshot.folderNames.slice(0, 4);
+    const folders = this.host.lastSnapshot.folderNames.slice(0, 12);
     if (folders.length > 0) {
       new import_obsidian2.Setting(containerEl).setName("Subterranean Folder Stratum Mapping (Pro)").setHeading();
       for (const folder of folders) {
@@ -882,9 +882,20 @@ function buildSnapshotFromRecords(vaultName, records, settings, nowMs = Date.now
     if (ratio >= 0.2) return 1;
     return 0;
   };
+  let todayCompletedTasks = 0;
+  let todayOpenTasks = 0;
+  for (const rec of records) {
+    if (rec.mtime >= todayCutoff) {
+      todayCompletedTasks += rec.completedTasks;
+      todayOpenTasks += rec.openTasks;
+    }
+  }
+  const hasTodayTasks = todayCompletedTasks + todayOpenTasks > 0;
+  const taskDone = hasTodayTasks ? todayCompletedTasks : completedTasks;
+  const taskTotal = hasTodayTasks ? todayCompletedTasks + todayOpenTasks : completedTasks + openTasks;
   const cropMetrics = [
     { label: "Daily Words", ratio: todayWords / goal, notePath: recentSorted[0]?.path },
-    { label: "Completed Tasks", ratio: completedTasks / Math.max(4, completedTasks + openTasks || 4), notePath: recentSorted[1]?.path || recentSorted[0]?.path },
+    { label: hasTodayTasks ? "Today Tasks" : "Completed Tasks", ratio: taskDone / Math.max(4, taskTotal || 4), notePath: recentSorted[1]?.path || recentSorted[0]?.path },
     { label: "Writing Streak", ratio: streakDays / 7, notePath: recentSorted[2]?.path || recentSorted[0]?.path },
     { label: "Vault Harvest", ratio: totalWords / 4e3, notePath: recentSorted[3]?.path || recentSorted[0]?.path }
   ];
@@ -983,7 +994,7 @@ async function scanObsidianVault(app, settings) {
     }
   }
   const sortedByMtime = [...files].sort((a, b) => (b.stat?.mtime || 0) - (a.stat?.mtime || 0));
-  const sampled = sortedByMtime.slice(0, 250);
+  const sampled = sortedByMtime.slice(0, 600);
   const records = [];
   for (let i = 0; i < sortedByMtime.length; i++) {
     const file = sortedByMtime[i];
@@ -1335,6 +1346,26 @@ function drawMatrix(ctx, x, y, rows, legend, flipX = false) {
 }
 function drawPineSprite(ctx, cx, baseY, height, biome) {
   pxRect(ctx, cx - 1, baseY - 4, 2, 4, biome.woodDark);
+  if (biome.id === "blossom" || biome.id === "autumn") {
+    const crownY = baseY - Math.max(10, Math.round(height * 0.62));
+    const r = Math.max(5, Math.round(height * 0.36));
+    for (let dy = -r; dy <= r - 2; dy++) {
+      const span = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
+      pxRect(ctx, cx - span, crownY + dy, span * 2 + 1, 1, biome.treeDark);
+      pxRect(ctx, cx - span, crownY + dy, Math.max(2, Math.round(span * 1.4)), 1, biome.treeMid);
+      if (dy < 0 && span >= 2) {
+        pxRect(ctx, cx - span + 1, crownY + dy, Math.max(1, Math.round(span * 0.85)), 1, biome.treeLight);
+      }
+    }
+    if (biome.id === "blossom") {
+      pxRect(ctx, cx - 2, baseY - 1, 1, 1, "#fbcfe8");
+      pxRect(ctx, cx + 3, baseY - 1, 2, 1, "#f9a8d4");
+    } else {
+      pxRect(ctx, cx - 3, baseY - 1, 2, 1, "#e39638");
+      pxRect(ctx, cx + 2, baseY - 1, 2, 1, "#b55628");
+    }
+    return;
+  }
   const tiers = Math.max(3, Math.floor(height / 5));
   for (let t = 0; t < tiers; t++) {
     const ty = baseY - 3 - t * 4;
@@ -1347,7 +1378,13 @@ function drawPineSprite(ctx, cx, baseY, height, biome) {
       if (rw >= 2 && dy <= 2) {
         pxRect(ctx, cx - rw + 1, y, Math.max(1, Math.floor(rw / 2)), 1, biome.treeLight);
       }
+      if (biome.id === "winter" && dy === 3) {
+        pxRect(ctx, cx - rw, y, rw * 2 + 1, 1, "#e8f4fa");
+      }
     }
+  }
+  if (biome.id === "winter") {
+    pxRect(ctx, cx - 1, baseY - 3 - tiers * 4, 2, 2, "#f8fafc");
   }
 }
 function drawHomesteadCottage(ctx, x, groundY, tier, biome, windowGlow, tick) {
@@ -1374,6 +1411,11 @@ function drawHomesteadCottage(ctx, x, groundY, tier, biome, windowGlow, tick) {
     const py = wallTop - roofRows + ry;
     pxRect(ctx, rx, py, rw, 1, ry % 2 === 0 ? biome.roofMid : biome.roofDark);
     pxRect(ctx, rx, py, Math.max(2, Math.floor(rw * 0.35)), 1, biome.roofLight);
+    if (biome.id === "winter" && (ry < 3 || ry === roofRows - 1)) {
+      pxRect(ctx, rx, py, rw, 1, ry === roofRows - 1 ? "#e2f1f8" : "#f8fafc");
+    } else if (biome.id === "winter" && ry % 3 === 0) {
+      pxRect(ctx, rx + 1, py, Math.max(2, Math.floor(rw * 0.55)), 1, "#dbeafe");
+    }
   }
   if (tier === 3) {
     pxRect(ctx, x - 6, wallTop - roofRows - 5, 12, 6, biome.woodDark);
@@ -1834,19 +1876,22 @@ var WorldRenderer = class {
     const sky = biome.skies[phase];
     const isPro = this.settings.license.active && this.settings.license.tier === "pro";
     this.hitTargets = [];
-    const bandHeights = [19, 19, 19, 19];
-    let sy = 0;
-    for (let b = 0; b < 4; b++) {
-      pxRect(ctx, 0, sy, W, bandHeights[b], sky.bands[b]);
-      if (b < 3) {
-        const dy = sy + bandHeights[b] - 2;
-        ctx.fillStyle = sky.bands[b + 1];
-        for (let x = 0; x < W; x += 2) {
-          ctx.fillRect(x + b % 2, dy, 1, 1);
-          if (x % 4 === 0) ctx.fillRect(x, dy - 1, 1, 1);
-        }
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, SURFACE_Y);
+    skyGrad.addColorStop(0, sky.bands[0]);
+    skyGrad.addColorStop(0.34, sky.bands[1]);
+    skyGrad.addColorStop(0.68, sky.bands[2]);
+    skyGrad.addColorStop(1, sky.bands[3]);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, SURFACE_Y);
+    if (biome.id === "winter" && (phase === "night" || phase === "dusk")) {
+      for (let ax = 0; ax < W; ax += 2) {
+        const wave = Math.round(14 + Math.sin(ax * 0.045 + this.tick * 0.08) * 5 + Math.cos(ax * 0.025) * 3);
+        const h = 5 + ax * 3 % 5;
+        ctx.globalAlpha = phase === "night" ? 0.24 : 0.14;
+        pxRect(ctx, ax, wave, 2, h, ax % 6 === 0 ? "#38bdf8" : "#34d399");
+        pxRect(ctx, ax, wave - 2, 2, 3, "#a7f3d0");
       }
-      sy += bandHeights[b];
+      ctx.globalAlpha = 1;
     }
     if (sky.starAlpha > 0) {
       for (let i = 0; i < 24; i++) {
@@ -1894,6 +1939,13 @@ var WorldRenderer = class {
       pxRect(ctx, x, farY, 1, SURFACE_Y - farY, sky.mtnFar);
       const nearY = Math.round(59 - 4 * Math.sin(x * 0.05 + 1.4) - 3 * Math.cos(x * 0.095));
       pxRect(ctx, x, nearY, 1, SURFACE_Y - nearY, sky.mtnNear);
+      if (biome.id === "winter" && farY < 50) {
+        pxRect(ctx, x, farY, 1, 2, "#e8f4fa");
+      } else if (biome.id === "ember" && x % 3 === 0) {
+        ctx.globalAlpha = 0.25 + 0.12 * Math.sin(this.tick * 0.12 + x * 0.2);
+        pxRect(ctx, x, SURFACE_Y - 3, 2, 3, "#f97316");
+        ctx.globalAlpha = 1;
+      }
     }
     const treePositions = [
       { x: 10, h: 16 },
@@ -1903,6 +1955,16 @@ var WorldRenderer = class {
     ];
     for (const tp of treePositions) {
       drawPineSprite(ctx, tp.x, SURFACE_Y, tp.h, biome);
+    }
+    if (biome.id === "mycelium") {
+      const mushPulse = !this.reducedMotion && Math.sin(this.tick * 0.14) > 0 ? "#a7f3d0" : "#5eead4";
+      for (const mx of [35, W - 36, Math.round(W * 0.54)]) {
+        pxRect(ctx, mx, SURFACE_Y - 4, 2, 4, "#cbd5e1");
+        pxRect(ctx, mx - 3, SURFACE_Y - 7, 8, 3, "#0f766e");
+        pxRect(ctx, mx - 2, SURFACE_Y - 8, 6, 2, "#2dd4bf");
+        pxRect(ctx, mx - 1, SURFACE_Y - 7, 1, 1, mushPulse);
+        pxRect(ctx, mx + 2, SURFACE_Y - 8, 1, 1, "#ccfbf1");
+      }
     }
     const cottageX = Math.round(W * 0.25);
     drawHomesteadCottage(
@@ -2061,21 +2123,36 @@ var WorldRenderer = class {
           this.tick,
           this.reducedMotion
         );
-        const shortTag = lm.label.replace(/[^A-Za-z0-9 ._-]/g, "").slice(0, 9).trim();
-        if (shortTag && W >= 210) {
-          const tw = measurePixelText(shortTag, 1, 1) + 4;
-          const tagX = Math.max(12, Math.min(W - tw - 12, lx - Math.floor(tw / 2)));
-          pxRect(ctx, tagX, topY + 11, tw, 9, "rgba(15, 23, 42, 0.78)");
-          drawPixelText(
-            ctx,
-            shortTag,
-            tagX + 2,
-            topY + 12,
-            lm.lockedByFreeTier ? "#94a3b8" : "#f5ead7",
-            void 0,
-            1,
-            1
-          );
+        const cleanLabel = lm.label.replace(/\.md$/i, "").trim();
+        const isPureAscii = /^[\x20-\x7E]+$/.test(cleanLabel);
+        if (cleanLabel && W >= 210) {
+          const textColor = lm.lockedByFreeTier ? "#94a3b8" : "#f5ead7";
+          if (isPureAscii) {
+            const safeAscii = cleanLabel.replace(/[^A-Za-z0-9 ._-]/g, "").trim();
+            let shortTag = safeAscii;
+            if (shortTag.length > 13) {
+              const firstBreak = shortTag.slice(0, 14).lastIndexOf(" ");
+              shortTag = firstBreak >= 4 ? shortTag.slice(0, firstBreak).trim() : shortTag.slice(0, 12).trim();
+            }
+            if (shortTag) {
+              const tw = measurePixelText(shortTag, 1, 1) + 4;
+              const tagX = Math.max(12, Math.min(W - tw - 12, lx - Math.floor(tw / 2)));
+              pxRect(ctx, tagX, topY + 11, tw, 9, "rgba(15, 23, 42, 0.80)");
+              drawPixelText(ctx, shortTag, tagX + 2, topY + 12, textColor, void 0, 1, 1);
+            }
+          } else {
+            const chars = Array.from(cleanLabel);
+            const cjkTag = chars.length > 7 ? `${chars.slice(0, 6).join("")}\u2026` : cleanLabel;
+            ctx.save();
+            ctx.font = 'bold 7px "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif';
+            ctx.textBaseline = "top";
+            const tw = Math.ceil(ctx.measureText(cjkTag).width) + 6;
+            const tagX = Math.max(12, Math.min(W - tw - 12, lx - Math.floor(tw / 2)));
+            pxRect(ctx, tagX, topY + 11, tw, 9, "rgba(15, 23, 42, 0.82)");
+            ctx.fillStyle = textColor;
+            ctx.fillText(cjkTag, tagX + 3, topY + 12);
+            ctx.restore();
+          }
         }
         this.hitTargets.push({
           id: lm.id,
@@ -2208,6 +2285,9 @@ var VaultValeView = class extends import_obsidian3.ItemView {
     this.tierBadgeEl = null;
     this.biomeSelectEl = null;
     this.selectedTarget = null;
+    this.previewBiome = null;
+    this.previewBiomeTimer = null;
+    this.audioPreviewTimer = null;
     this.host = host;
     this.snapshot = initialSnapshot;
     const settings = host.getSettings();
@@ -2236,6 +2316,15 @@ var VaultValeView = class extends import_obsidian3.ItemView {
     this.syncRenderer();
   }
   async onClose() {
+    if (this.previewBiomeTimer !== null) {
+      window.clearTimeout(this.previewBiomeTimer);
+      this.previewBiomeTimer = null;
+    }
+    if (this.audioPreviewTimer !== null) {
+      window.clearTimeout(this.audioPreviewTimer);
+      this.audioPreviewTimer = null;
+    }
+    this.previewBiome = null;
     this.renderer?.stopLoop();
     this.audioSynth.stop();
     this.focusCtrl.destroy();
@@ -2340,12 +2429,23 @@ var VaultValeView = class extends import_obsidian3.ItemView {
         const chosen = biomeSel.value;
         const curSettings = this.host.getSettings();
         const currentlyPro = isProActive(curSettings.license);
+        if (this.previewBiomeTimer !== null) {
+          window.clearTimeout(this.previewBiomeTimer);
+          this.previewBiomeTimer = null;
+        }
         if (BIOMES[chosen].proOnly && !currentlyPro) {
-          biomeSel.value = curSettings.biome;
-          new import_obsidian3.Notice(`${BIOMES[chosen].name} is part of VaultVale Pro. Opening settings...`);
-          this.host.openPluginSettings();
+          this.previewBiome = chosen;
+          this.syncRenderer();
+          new import_obsidian3.Notice(`Previewing ${BIOMES[chosen].name} for 60s \u2014 open Settings to unlock VaultVale Pro permanently.`);
+          this.previewBiomeTimer = window.setTimeout(() => {
+            this.previewBiome = null;
+            this.previewBiomeTimer = null;
+            this.syncRenderer();
+            new import_obsidian3.Notice("Biome preview ended. Unlock VaultVale Pro in Settings to keep seasonal biomes.");
+          }, 6e4);
           return;
         }
+        this.previewBiome = null;
         await this.host.saveSettings({ biome: chosen });
         this.syncRenderer();
       })();
@@ -2354,23 +2454,31 @@ var VaultValeView = class extends import_obsidian3.ItemView {
     this.audioBtnEl = controls.createEl("button", { cls: "vv-icon-btn" });
     this.audioBtnEl.type = "button";
     this.audioBtnEl.setAttribute("aria-label", "Toggle Cozy Hearth Audio");
-    this.audioBtnEl.title = pro ? "Toggle offline hearth & rain audio" : "Hearth & Rain Audio (Pro)";
+    this.audioBtnEl.title = pro ? "Toggle offline hearth & rain audio" : "Preview Hearth & Rain Audio (15s \xB7 Pro)";
     this.audioBtnEl.appendChild(
       createSvgIcon(["M11 5L6 9H2v6h4l5 4V5Z", "M15.54 8.46a5 5 0 0 1 0 7.07"], 15)
     );
     this.audioBtnEl.addEventListener("click", () => {
       const cur = this.host.getSettings();
-      if (!isProActive(cur.license)) {
-        new import_obsidian3.Notice("Offline WebAudio Hearth & Rain Soundscape is a Pro feature.");
-        this.host.openPluginSettings();
-        return;
+      if (this.audioPreviewTimer !== null) {
+        window.clearTimeout(this.audioPreviewTimer);
+        this.audioPreviewTimer = null;
       }
       if (this.audioSynth.isActive()) {
         this.audioSynth.stop();
         this.audioBtnEl?.classList.remove("is-active");
-      } else {
-        this.audioSynth.start(cur.soundVolume, cur.soundRainMix);
-        this.audioBtnEl?.classList.add("is-active");
+        return;
+      }
+      this.audioSynth.start(cur.soundVolume, cur.soundRainMix);
+      this.audioBtnEl?.classList.add("is-active");
+      if (!isProActive(cur.license)) {
+        new import_obsidian3.Notice("Playing 15s Hearth & Rain audio preview \u2014 unlock VaultVale Pro for unlimited playback.");
+        this.audioPreviewTimer = window.setTimeout(() => {
+          this.audioSynth.stop();
+          this.audioBtnEl?.classList.remove("is-active");
+          this.audioPreviewTimer = null;
+          new import_obsidian3.Notice("Audio preview ended. Open Settings to unlock VaultVale Pro.");
+        }, 15e3);
       }
     });
     const cardBtn = controls.createEl("button", { cls: "vv-icon-btn" });
@@ -2566,20 +2674,22 @@ var VaultValeView = class extends import_obsidian3.ItemView {
       this.tierBadgeEl.title = pro ? settings.license.planLabel : "Free Core (Meadow + 2 Strata)";
     }
     if (this.audioBtnEl) {
-      this.audioBtnEl.title = pro ? "Toggle offline hearth & rain audio" : "Hearth & Rain Audio (Pro)";
+      this.audioBtnEl.title = pro ? "Toggle offline hearth & rain audio" : "Preview Hearth & Rain Audio (15s \xB7 Pro)";
     }
     if (!this.selectedTarget && this.inspectorTitleEl) {
       const tierLabel = this.snapshot.cottageTier === 3 ? "Observatory Manor" : this.snapshot.cottageTier === 2 ? "Guild Study" : "Starter Cabin";
       this.inspectorTitleEl.textContent = `${this.snapshot.vaultName} \xB7 ${this.snapshot.todayWords} words today \xB7 ${tierLabel}`;
     }
+    const effectiveBiome = !pro && this.previewBiome ? this.previewBiome : settings.biome;
+    const renderSettings = effectiveBiome !== settings.biome ? { ...settings, biome: effectiveBiome } : settings;
     if (this.biomeSelectEl) {
-      this.biomeSelectEl.value = settings.biome;
+      this.biomeSelectEl.value = effectiveBiome;
       Array.from(this.biomeSelectEl.options).forEach((opt) => {
         const b = BIOMES[opt.value];
         if (b) opt.textContent = b.proOnly && !pro ? `${b.name} (Pro)` : b.name;
       });
     }
-    this.renderer?.updateData(this.snapshot, settings, this.focusCtrl.getState());
+    this.renderer?.updateData(this.snapshot, renderSettings, this.focusCtrl.getState());
     this.updateMetricsBar();
   }
 };

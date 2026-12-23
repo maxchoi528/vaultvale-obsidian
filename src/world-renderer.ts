@@ -224,20 +224,25 @@ export class WorldRenderer {
 
     this.hitTargets = [];
 
-    // 1. Multi-band Sky with crisp pixel dither transitions (4 bands summing to SURFACE_Y=76)
-    const bandHeights = [19, 19, 19, 19];
-    let sy = 0;
-    for (let b = 0; b < 4; b++) {
-      pxRect(ctx, 0, sy, W, bandHeights[b], sky.bands[b]);
-      if (b < 3) {
-        const dy = sy + bandHeights[b] - 2;
-        ctx.fillStyle = sky.bands[b + 1];
-        for (let x = 0; x < W; x += 2) {
-          ctx.fillRect(x + (b % 2), dy, 1, 1);
-          if (x % 4 === 0) ctx.fillRect(x, dy - 1, 1, 1);
-        }
+    // 1. Smooth Atmospheric Vertical Sky Gradient (eliminates horizontal band dithering seams)
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, SURFACE_Y);
+    skyGrad.addColorStop(0, sky.bands[0]);
+    skyGrad.addColorStop(0.34, sky.bands[1]);
+    skyGrad.addColorStop(0.68, sky.bands[2]);
+    skyGrad.addColorStop(1, sky.bands[3]);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, SURFACE_Y);
+
+    // 1b. Winter Aurora Borealis ribbon at dusk/night
+    if (biome.id === 'winter' && (phase === 'night' || phase === 'dusk')) {
+      for (let ax = 0; ax < W; ax += 2) {
+        const wave = Math.round(14 + Math.sin(ax * 0.045 + this.tick * 0.08) * 5 + Math.cos(ax * 0.025) * 3);
+        const h = 5 + ((ax * 3) % 5);
+        ctx.globalAlpha = phase === 'night' ? 0.24 : 0.14;
+        pxRect(ctx, ax, wave, 2, h, ax % 6 === 0 ? '#38bdf8' : '#34d399');
+        pxRect(ctx, ax, wave - 2, 2, 3, '#a7f3d0');
       }
-      sy += bandHeights[b];
+      ctx.globalAlpha = 1;
     }
 
     // 2. Stars (at dawn / dusk / night)
@@ -293,9 +298,16 @@ export class WorldRenderer {
       pxRect(ctx, x, farY, 1, SURFACE_Y - farY, sky.mtnFar);
       const nearY = Math.round(59 - 4 * Math.sin(x * 0.05 + 1.4) - 3 * Math.cos(x * 0.095));
       pxRect(ctx, x, nearY, 1, SURFACE_Y - nearY, sky.mtnNear);
+      if (biome.id === 'winter' && farY < 50) {
+        pxRect(ctx, x, farY, 1, 2, '#e8f4fa');
+      } else if (biome.id === 'ember' && x % 3 === 0) {
+        ctx.globalAlpha = 0.25 + 0.12 * Math.sin(this.tick * 0.12 + x * 0.2);
+        pxRect(ctx, x, SURFACE_Y - 3, 2, 3, '#f97316');
+        ctx.globalAlpha = 1;
+      }
     }
 
-    // 6. Pine Silhouettes flanking the Homestead
+    // 6. Biome-Distinct Trees & Horizon Props flanking the Homestead
     const treePositions = [
       { x: 10, h: 16 },
       { x: 22, h: 21 },
@@ -304,6 +316,16 @@ export class WorldRenderer {
     ];
     for (const tp of treePositions) {
       drawPineSprite(ctx, tp.x, SURFACE_Y, tp.h, biome);
+    }
+    if (biome.id === 'mycelium') {
+      const mushPulse = !this.reducedMotion && Math.sin(this.tick * 0.14) > 0 ? '#a7f3d0' : '#5eead4';
+      for (const mx of [35, W - 36, Math.round(W * 0.54)]) {
+        pxRect(ctx, mx, SURFACE_Y - 4, 2, 4, '#cbd5e1');
+        pxRect(ctx, mx - 3, SURFACE_Y - 7, 8, 3, '#0f766e');
+        pxRect(ctx, mx - 2, SURFACE_Y - 8, 6, 2, '#2dd4bf');
+        pxRect(ctx, mx - 1, SURFACE_Y - 7, 1, 1, mushPulse);
+        pxRect(ctx, mx + 2, SURFACE_Y - 8, 1, 1, '#ccfbf1');
+      }
     }
 
     // 7. Homestead Cottage (left-center focal structure, clickable!)
@@ -500,22 +522,37 @@ export class WorldRenderer {
           this.reducedMotion
         );
 
-        // Short legible wooden/slate tag in band (topY + 11 .. topY + 19) strictly below stratum header
-        const shortTag = lm.label.replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 9).trim();
-        if (shortTag && W >= 210) {
-          const tw = measurePixelText(shortTag, 1, 1) + 4;
-          const tagX = Math.max(12, Math.min(W - tw - 12, lx - Math.floor(tw / 2)));
-          pxRect(ctx, tagX, topY + 11, tw, 9, 'rgba(15, 23, 42, 0.78)');
-          drawPixelText(
-            ctx,
-            shortTag,
-            tagX + 2,
-            topY + 12,
-            lm.lockedByFreeTier ? '#94a3b8' : '#f5ead7',
-            undefined,
-            1,
-            1
-          );
+        // Legible plaque tag (smart ASCII word boundary up to 13 chars + full Unicode/CJK canvas text fallback)
+        const cleanLabel = lm.label.replace(/\.md$/i, '').trim();
+        const isPureAscii = /^[\x20-\x7E]+$/.test(cleanLabel);
+        if (cleanLabel && W >= 210) {
+          const textColor = lm.lockedByFreeTier ? '#94a3b8' : '#f5ead7';
+          if (isPureAscii) {
+            const safeAscii = cleanLabel.replace(/[^A-Za-z0-9 ._-]/g, '').trim();
+            let shortTag = safeAscii;
+            if (shortTag.length > 13) {
+              const firstBreak = shortTag.slice(0, 14).lastIndexOf(' ');
+              shortTag = firstBreak >= 4 ? shortTag.slice(0, firstBreak).trim() : shortTag.slice(0, 12).trim();
+            }
+            if (shortTag) {
+              const tw = measurePixelText(shortTag, 1, 1) + 4;
+              const tagX = Math.max(12, Math.min(W - tw - 12, lx - Math.floor(tw / 2)));
+              pxRect(ctx, tagX, topY + 11, tw, 9, 'rgba(15, 23, 42, 0.80)');
+              drawPixelText(ctx, shortTag, tagX + 2, topY + 12, textColor, undefined, 1, 1);
+            }
+          } else {
+            const chars = Array.from(cleanLabel);
+            const cjkTag = chars.length > 7 ? `${chars.slice(0, 6).join('')}…` : cleanLabel;
+            ctx.save();
+            ctx.font = 'bold 7px "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif';
+            ctx.textBaseline = 'top';
+            const tw = Math.ceil(ctx.measureText(cjkTag).width) + 6;
+            const tagX = Math.max(12, Math.min(W - tw - 12, lx - Math.floor(tw / 2)));
+            pxRect(ctx, tagX, topY + 11, tw, 9, 'rgba(15, 23, 42, 0.82)');
+            ctx.fillStyle = textColor;
+            ctx.fillText(cjkTag, tagX + 3, topY + 12);
+            ctx.restore();
+          }
         }
 
         this.hitTargets.push({

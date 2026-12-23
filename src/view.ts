@@ -65,6 +65,9 @@ export class VaultValeView extends ItemView {
   private tierBadgeEl: HTMLElement | null = null;
   private biomeSelectEl: HTMLSelectElement | null = null;
   private selectedTarget: HitTarget | null = null;
+  private previewBiome: BiomeId | null = null;
+  private previewBiomeTimer: number | null = null;
+  private audioPreviewTimer: number | null = null;
 
   constructor(leaf: WorkspaceLeaf, host: VaultValeHostBridge, initialSnapshot: VaultSnapshot) {
     super(leaf);
@@ -101,6 +104,15 @@ export class VaultValeView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    if (this.previewBiomeTimer !== null) {
+      window.clearTimeout(this.previewBiomeTimer);
+      this.previewBiomeTimer = null;
+    }
+    if (this.audioPreviewTimer !== null) {
+      window.clearTimeout(this.audioPreviewTimer);
+      this.audioPreviewTimer = null;
+    }
+    this.previewBiome = null;
     this.renderer?.stopLoop();
     this.audioSynth.stop();
     this.focusCtrl.destroy();
@@ -221,39 +233,58 @@ export class VaultValeView extends ItemView {
         const chosen = biomeSel.value as BiomeId;
         const curSettings = this.host.getSettings();
         const currentlyPro = isProActive(curSettings.license);
+        if (this.previewBiomeTimer !== null) {
+          window.clearTimeout(this.previewBiomeTimer);
+          this.previewBiomeTimer = null;
+        }
         if (BIOMES[chosen].proOnly && !currentlyPro) {
-          biomeSel.value = curSettings.biome;
-          new Notice(`${BIOMES[chosen].name} is part of VaultVale Pro. Opening settings...`);
-          this.host.openPluginSettings();
+          this.previewBiome = chosen;
+          this.syncRenderer();
+          new Notice(`Previewing ${BIOMES[chosen].name} for 60s — open Settings to unlock VaultVale Pro permanently.`);
+          this.previewBiomeTimer = window.setTimeout(() => {
+            this.previewBiome = null;
+            this.previewBiomeTimer = null;
+            this.syncRenderer();
+            new Notice('Biome preview ended. Unlock VaultVale Pro in Settings to keep seasonal biomes.');
+          }, 60000);
           return;
         }
+        this.previewBiome = null;
         await this.host.saveSettings({ biome: chosen });
         this.syncRenderer();
       })();
     });
     this.biomeSelectEl = biomeSel;
 
-    // Cozy Ambient Synth toggle (Pro)
+    // Cozy Ambient Synth toggle (Pro, with 15s live preview for Free users)
     this.audioBtnEl = controls.createEl('button', { cls: 'vv-icon-btn' });
     this.audioBtnEl.type = 'button';
     this.audioBtnEl.setAttribute('aria-label', 'Toggle Cozy Hearth Audio');
-    this.audioBtnEl.title = pro ? 'Toggle offline hearth & rain audio' : 'Hearth & Rain Audio (Pro)';
+    this.audioBtnEl.title = pro ? 'Toggle offline hearth & rain audio' : 'Preview Hearth & Rain Audio (15s · Pro)';
     this.audioBtnEl.appendChild(
       createSvgIcon(['M11 5L6 9H2v6h4l5 4V5Z', 'M15.54 8.46a5 5 0 0 1 0 7.07'], 15)
     );
     this.audioBtnEl.addEventListener('click', () => {
       const cur = this.host.getSettings();
-      if (!isProActive(cur.license)) {
-        new Notice('Offline WebAudio Hearth & Rain Soundscape is a Pro feature.');
-        this.host.openPluginSettings();
-        return;
+      if (this.audioPreviewTimer !== null) {
+        window.clearTimeout(this.audioPreviewTimer);
+        this.audioPreviewTimer = null;
       }
       if (this.audioSynth.isActive()) {
         this.audioSynth.stop();
         this.audioBtnEl?.classList.remove('is-active');
-      } else {
-        this.audioSynth.start(cur.soundVolume, cur.soundRainMix);
-        this.audioBtnEl?.classList.add('is-active');
+        return;
+      }
+      this.audioSynth.start(cur.soundVolume, cur.soundRainMix);
+      this.audioBtnEl?.classList.add('is-active');
+      if (!isProActive(cur.license)) {
+        new Notice('Playing 15s Hearth & Rain audio preview — unlock VaultVale Pro for unlimited playback.');
+        this.audioPreviewTimer = window.setTimeout(() => {
+          this.audioSynth.stop();
+          this.audioBtnEl?.classList.remove('is-active');
+          this.audioPreviewTimer = null;
+          new Notice('Audio preview ended. Open Settings to unlock VaultVale Pro.');
+        }, 15000);
       }
     });
 
@@ -474,7 +505,7 @@ export class VaultValeView extends ItemView {
       this.tierBadgeEl.title = pro ? settings.license.planLabel : 'Free Core (Meadow + 2 Strata)';
     }
     if (this.audioBtnEl) {
-      this.audioBtnEl.title = pro ? 'Toggle offline hearth & rain audio' : 'Hearth & Rain Audio (Pro)';
+      this.audioBtnEl.title = pro ? 'Toggle offline hearth & rain audio' : 'Preview Hearth & Rain Audio (15s · Pro)';
     }
     if (!this.selectedTarget && this.inspectorTitleEl) {
       const tierLabel =
@@ -485,14 +516,16 @@ export class VaultValeView extends ItemView {
           : 'Starter Cabin';
       this.inspectorTitleEl.textContent = `${this.snapshot.vaultName} · ${this.snapshot.todayWords} words today · ${tierLabel}`;
     }
+    const effectiveBiome = !pro && this.previewBiome ? this.previewBiome : settings.biome;
+    const renderSettings = effectiveBiome !== settings.biome ? { ...settings, biome: effectiveBiome } : settings;
     if (this.biomeSelectEl) {
-      this.biomeSelectEl.value = settings.biome;
+      this.biomeSelectEl.value = effectiveBiome;
       Array.from(this.biomeSelectEl.options).forEach((opt) => {
         const b = BIOMES[opt.value as BiomeId];
         if (b) opt.textContent = b.proOnly && !pro ? `${b.name} (Pro)` : b.name;
       });
     }
-    this.renderer?.updateData(this.snapshot, settings, this.focusCtrl.getState());
+    this.renderer?.updateData(this.snapshot, renderSettings, this.focusCtrl.getState());
     this.updateMetricsBar();
   }
 }
