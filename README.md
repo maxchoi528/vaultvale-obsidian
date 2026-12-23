@@ -31,7 +31,7 @@ Export your current vault world, writing streak, word count, and sparks as a cri
 ## Optional Payments & Network Disclosure
 
 - **Free Core (100% Offline, No Account Required)**: Full **Sunlit Clover Meadow** biome, real vault scanning, daily farming crops, Top 2 Subterranean Strata (`Loam` & `Moss`) clickable note navigation, Campfire Focus Timer, all 4 Pixel Companions (`Ember Fox`, `Barn Owl`, `Moss Wisp`, `Slate Cat`), and PNG Postcard export.
-- **Optional Paid Upgrade (`VaultVale Pro`, $14.90 one-time or $3.99/mo via Gumroad, up to 3 devices)**:
+- **Optional Paid Upgrade (`VaultVale Pro`, $19 one-time or $6/mo via Gumroad, up to 3 devices)**:
   - All 6 original pixel biomes & seasons (`Amber Harvest Orchard`, `Dawn Petal Terrace`, `Starlit Frost Hearth`, `Luminous Spore Grotto`, `Basalt Ember Sanctum`)
   - Full 4-stratum subterranean exploration (`Grotto III` & `Sanctum IV`) + custom folder-to-stratum pinning
   - 100% offline WebAudio cozy hearth fire & rainfall ambient synthesizer
