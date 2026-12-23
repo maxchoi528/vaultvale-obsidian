@@ -100,7 +100,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
       const linkRow = licBox.createDiv({ cls: 'vv-checkout-links' });
       const lifeLink = linkRow.createEl('a', {
         cls: 'vv-checkout-btn is-primary',
-        text: 'Get Pro Lifetime ($14.90 one-time)',
+        text: 'Get Pro Lifetime (one-time)',
         href: GUMROAD_CONFIG.LIFETIME_CHECKOUT_URL
       });
       lifeLink.target = '_blank';
@@ -108,7 +108,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
 
       const moLink = linkRow.createEl('a', {
         cls: 'vv-checkout-btn',
-        text: 'Get Pro Monthly ($3.99/mo)',
+        text: 'Get Pro Monthly',
         href: GUMROAD_CONFIG.MONTHLY_CHECKOUT_URL
       });
       moLink.target = '_blank';
