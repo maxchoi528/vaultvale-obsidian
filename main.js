@@ -658,7 +658,239 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
     super(app, plugin);
     this.host = host;
   }
+  // Declarative Settings API (Obsidian 1.13.0+) for native rendering & settings search indexing.
+  getSettingDefinitions() {
+    const settings = this.host.settings;
+    const pro = isProActive(settings.license);
+    const biomeOptions = {};
+    Object.keys(BIOMES).forEach((id) => {
+      const b = BIOMES[id];
+      biomeOptions[id] = b.proOnly && !pro ? `${b.name} (Pro)` : b.name;
+    });
+    const items = [
+      {
+        type: "group",
+        heading: "Homestead & Knowledge Cavern",
+        items: [
+          {
+            name: "Pro License",
+            desc: "Everything runs 100% locally on your vault. Outbound network calls only happen when activating or verifying an optional Gumroad Pro license key.",
+            aliases: ["license", "pro", "gumroad", "activate", "key"],
+            render: (setting) => {
+              const curPro = isProActive(this.host.settings.license);
+              setting.setName(
+                curPro ? `Pro Active \xB7 ${this.host.settings.license.planLabel}` : "Gumroad Pro License Key"
+              );
+              let enteredKey = "";
+              setting.addText((text) => {
+                text.setPlaceholder("XXXX-XXXX-XXXX-XXXX");
+                text.onChange((v) => {
+                  enteredKey = v;
+                });
+              });
+              setting.addButton((btn) => {
+                btn.setButtonText(curPro ? "Re-verify" : "Activate Pro").setCta().onClick(async () => {
+                  const res = await activateProLicense(enteredKey, this.host.getGumroadTransport());
+                  if (res.ok && res.state) {
+                    await this.host.saveAndRefresh({ license: res.state });
+                    new import_obsidian2.Notice(`VaultVale Pro activated (${res.state.planLabel}).`);
+                    this.update();
+                  } else {
+                    new import_obsidian2.Notice(res.error || "License verification failed.");
+                  }
+                });
+              });
+              if (curPro) {
+                setting.addButton((btn) => {
+                  btn.setButtonText("Deactivate").onClick(async () => {
+                    await this.host.saveAndRefresh({
+                      license: createFreeLicenseState(),
+                      biome: "meadow"
+                    });
+                    new import_obsidian2.Notice("License cleared on this device.");
+                    this.update();
+                  });
+                });
+              }
+            }
+          },
+          {
+            name: "Upgrade Links",
+            desc: "Unlock all 6 biomes, deep strata mapping, offline hearth & rain audio, custom decor, and 4K watermark-free postcards across 3 devices.",
+            visible: () => !isProActive(this.host.settings.license),
+            aliases: ["buy", "lifetime", "monthly", "pricing"],
+            render: (setting) => {
+              const row = setting.controlEl.createDiv({ cls: "vv-checkout-links" });
+              const lifeLink = row.createEl("a", {
+                cls: "vv-checkout-btn is-primary",
+                text: "Get Pro Lifetime (one-time)",
+                href: GUMROAD_CONFIG.LIFETIME_CHECKOUT_URL
+              });
+              lifeLink.target = "_blank";
+              lifeLink.rel = "noopener noreferrer";
+              const moLink = row.createEl("a", {
+                cls: "vv-checkout-btn",
+                text: "Get Pro Monthly",
+                href: GUMROAD_CONFIG.MONTHLY_CHECKOUT_URL
+              });
+              moLink.target = "_blank";
+              moLink.rel = "noopener noreferrer";
+            }
+          },
+          {
+            name: "Homestead Biome",
+            desc: "Choose your surface homestead & subterranean cavern palette.",
+            aliases: ["theme", "season", "palette", "biome"],
+            control: { type: "dropdown", key: "biome", options: biomeOptions }
+          },
+          {
+            name: "Pixel Companion",
+            desc: "Wandering creature beside your campfire and crops.",
+            aliases: ["pet", "fox", "owl", "wisp", "cat"],
+            control: {
+              type: "dropdown",
+              key: "companion",
+              options: {
+                fox: "Ember Fox",
+                owl: "Barn Owl",
+                wisp: "Moss Wisp",
+                cat: "Slate Cat"
+              }
+            }
+          },
+          {
+            name: "Sky Time-of-Day",
+            desc: "Auto follows your local system clock, or pin a specific lighting mood.",
+            aliases: ["dawn", "day", "dusk", "night", "sky"],
+            control: {
+              type: "dropdown",
+              key: "timeOfDay",
+              options: {
+                auto: "Auto (System Clock)",
+                dawn: "Dawn",
+                day: "Daylight",
+                dusk: "Dusk",
+                night: "Starlit Night"
+              }
+            }
+          },
+          {
+            name: "Daily Word Goal",
+            desc: "Controls crop growth rate across your 4 daily homestead garden beds.",
+            aliases: ["words", "goal", "crop", "streak"],
+            control: { type: "slider", key: "dailyWordGoal", min: 100, max: 2e3, step: 50 }
+          },
+          {
+            name: "Hearth & Rain Audio Volume (Pro)",
+            desc: "Adjust offline WebAudio ambient synthesizer volume.",
+            aliases: ["audio", "sound", "volume", "rain", "hearth"],
+            control: { type: "slider", key: "soundVolumePct", min: 0, max: 100, step: 5 }
+          },
+          {
+            name: "Homestead Porch Lanterns & Benches (Pro)",
+            desc: "Customize extra courtyard decorations placed beside your cabin.",
+            aliases: ["decor", "lantern", "bench"],
+            control: { type: "toggle", key: "lanternDecor" }
+          }
+        ]
+      }
+    ];
+    const folders = this.host.lastSnapshot.folderNames.slice(0, 12);
+    if (folders.length > 0) {
+      const folderItems = folders.map((folder) => ({
+        name: folder,
+        desc: "Pin which geological cavern depth hosts this folder landmark.",
+        control: {
+          type: "dropdown",
+          key: `folder:${folder}`,
+          options: {
+            "0": "Stratum I (Loam)",
+            "1": "Stratum II (Moss)",
+            "2": "Stratum III (Grotto \xB7 Pro)",
+            "3": "Stratum IV (Sanctum \xB7 Pro)"
+          }
+        }
+      }));
+      items.push({
+        type: "group",
+        heading: "Subterranean Folder Stratum Mapping (Pro)",
+        items: folderItems
+      });
+    }
+    return items;
+  }
+  getControlValue(key) {
+    const s = this.host.settings;
+    if (key === "biome") return s.biome;
+    if (key === "companion") return s.companion;
+    if (key === "timeOfDay") return s.timeOfDay;
+    if (key === "dailyWordGoal") return s.dailyWordGoal;
+    if (key === "soundVolumePct") return Math.round(s.soundVolume * 100);
+    if (key === "lanternDecor") return s.placedDecor.some((d) => d.kind === "lantern");
+    if (key.startsWith("folder:")) {
+      const folder = key.slice("folder:".length);
+      const cur = s.customFolderStratums[folder];
+      return cur !== void 0 ? String(cur) : "0";
+    }
+    return void 0;
+  }
+  async setControlValue(key, value) {
+    const s = this.host.settings;
+    const pro = isProActive(s.license);
+    if (key === "biome") {
+      const chosen = String(value);
+      if (BIOMES[chosen]?.proOnly && !pro) {
+        new import_obsidian2.Notice(`${BIOMES[chosen].name} requires VaultVale Pro.`);
+        this.update();
+        return;
+      }
+      await this.host.saveAndRefresh({ biome: chosen });
+      return;
+    }
+    if (key === "companion") {
+      await this.host.saveAndRefresh({ companion: String(value) });
+      return;
+    }
+    if (key === "timeOfDay") {
+      await this.host.saveAndRefresh({ timeOfDay: String(value) });
+      return;
+    }
+    if (key === "dailyWordGoal") {
+      await this.host.saveAndRefresh({ dailyWordGoal: Number(value) });
+      return;
+    }
+    if (key === "soundVolumePct") {
+      await this.host.saveAndRefresh({ soundVolume: Number(value) / 100 });
+      return;
+    }
+    if (key === "lanternDecor") {
+      const on = Boolean(value);
+      if (!pro) {
+        new import_obsidian2.Notice("Custom homestead decor placement unlocks with VaultVale Pro.");
+        this.update();
+        return;
+      }
+      const others = s.placedDecor.filter((d) => d.kind !== "lantern");
+      if (on) others.push({ id: "decor-lantern", kind: "lantern", xNorm: 0.14 });
+      await this.host.saveAndRefresh({ placedDecor: others });
+      return;
+    }
+    if (key.startsWith("folder:")) {
+      const folder = key.slice("folder:".length);
+      if (!pro) {
+        new import_obsidian2.Notice("Custom folder stratum mapping unlocks with VaultVale Pro.");
+        this.update();
+        return;
+      }
+      const nextMap = { ...s.customFolderStratums, [folder]: Number(value) };
+      await this.host.saveAndRefresh({ customFolderStratums: nextMap });
+    }
+  }
+  // Fallback imperative renderer for Obsidian versions prior to 1.13.0 (minAppVersion: 1.7.2).
   display() {
+    this.renderLegacy();
+  }
+  renderLegacy() {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass("vv-settings");
@@ -688,7 +920,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
         if (res.ok && res.state) {
           await this.host.saveAndRefresh({ license: res.state });
           new import_obsidian2.Notice(`VaultVale Pro activated (${res.state.planLabel}).`);
-          this.display();
+          this.renderLegacy();
         } else {
           new import_obsidian2.Notice(res.error || "License verification failed.");
         }
@@ -702,7 +934,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
             biome: "meadow"
           });
           new import_obsidian2.Notice("License cleared on this device.");
-          this.display();
+          this.renderLegacy();
         });
       });
     } else {
@@ -1732,7 +1964,7 @@ var WorldRenderer = class {
     this.particles = [];
     this.reducedMotion = false;
     this.displayCanvas = canvas;
-    this.bufferCanvas = document.createElement("canvas");
+    this.bufferCanvas = createEl("canvas");
     this.snapshot = snapshot;
     this.settings = settings;
     this.focusState = focusState;
@@ -2198,7 +2430,7 @@ function renderPostcardDataUrl(renderer, snapshot, settings) {
   const footerH = 44 * scale;
   const outW = worldW + framePad * 2;
   const outH = worldH + framePad * 2 + footerH;
-  const canvas = document.createElement("canvas");
+  const canvas = createEl("canvas");
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext("2d");
@@ -2208,7 +2440,7 @@ function renderPostcardDataUrl(renderer, snapshot, settings) {
   pxRect(ctx, scale, scale, outW - scale * 2, outH - scale * 2, "#b97e4a");
   pxRect(ctx, scale * 2, scale * 2, outW - scale * 4, outH - scale * 4, "#6e452b");
   pxRect(ctx, framePad - scale, framePad - scale, worldW + scale * 2, worldH + scale * 2, "#24160e");
-  const tmpWorld = document.createElement("canvas");
+  const tmpWorld = createEl("canvas");
   tmpWorld.width = worldW;
   tmpWorld.height = worldH;
   const tmpCtx = tmpWorld.getContext("2d");
@@ -2223,7 +2455,7 @@ function renderPostcardDataUrl(renderer, snapshot, settings) {
   pxRect(ctx, framePad, plaqueY + plaqueH - scale, worldW, scale, "#c29f6d");
   const plaqueLogicalW = logicalW;
   const plaqueLogicalH = Math.round(plaqueH / scale);
-  const pBuf = document.createElement("canvas");
+  const pBuf = createEl("canvas");
   pBuf.width = plaqueLogicalW;
   pBuf.height = plaqueLogicalH;
   const pCtx = pBuf.getContext("2d");

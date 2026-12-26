@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -20,6 +22,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
       - name: Create Release
         env:
           GH_TOKEN: ${{ github.token }}

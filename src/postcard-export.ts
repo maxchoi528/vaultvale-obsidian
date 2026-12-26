@@ -23,7 +23,7 @@ export function renderPostcardDataUrl(
   const outW = worldW + framePad * 2;
   const outH = worldH + framePad * 2 + footerH;
 
-  const canvas = document.createElement('canvas');
+  const canvas = createEl('canvas');
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext('2d');
@@ -37,7 +37,7 @@ export function renderPostcardDataUrl(
   pxRect(ctx, framePad - scale, framePad - scale, worldW + scale * 2, worldH + scale * 2, '#24160e');
 
   // Render crisp pixel world into frame
-  const tmpWorld = document.createElement('canvas');
+  const tmpWorld = createEl('canvas');
   tmpWorld.width = worldW;
   tmpWorld.height = worldH;
   const tmpCtx = tmpWorld.getContext('2d');
@@ -56,7 +56,7 @@ export function renderPostcardDataUrl(
   // Render pixel stats inside plaque using an unscaled logical overlay then blit cleanly
   const plaqueLogicalW = logicalW;
   const plaqueLogicalH = Math.round(plaqueH / scale);
-  const pBuf = document.createElement('canvas');
+  const pBuf = createEl('canvas');
   pBuf.width = plaqueLogicalW;
   pBuf.height = plaqueLogicalH;
   const pCtx = pBuf.getContext('2d');

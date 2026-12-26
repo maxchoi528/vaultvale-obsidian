@@ -57,7 +57,7 @@ export class WorldRenderer {
     focusState: FocusSessionState
   ) {
     this.displayCanvas = canvas;
-    this.bufferCanvas = document.createElement('canvas');
+    this.bufferCanvas = createEl('canvas');
     this.snapshot = snapshot;
     this.settings = settings;
     this.focusState = focusState;

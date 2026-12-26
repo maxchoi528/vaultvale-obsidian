@@ -99,6 +99,20 @@
     return el;
   }
 
+  window.createEl = function (tag, opts) {
+    const el = document.createElement(tag);
+    if (typeof opts === 'string') {
+      el.textContent = opts;
+    } else if (opts) {
+      if (opts.cls) String(opts.cls).split(/\s+/).filter(Boolean).forEach((c) => el.classList.add(c));
+      if (opts.text !== undefined) el.textContent = String(opts.text);
+      if (opts.value !== undefined) el.value = String(opts.value);
+      if (opts.href !== undefined) el.href = String(opts.href);
+      if (opts.attr) Object.entries(opts.attr).forEach(([k, v]) => el.setAttribute(k, String(v)));
+    }
+    return enhanceEl(el);
+  };
+
   class Notice {
     constructor(msg) {
       window.__VV_NOTICES__.push(String(msg));
