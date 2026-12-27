@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting, SettingDefinitionItem, SettingGroupItem } from 'obsidian';
+import { App, Notice, PluginSettingTab, Setting, SettingDefinitionItem, SettingGroupItem, requireApiVersion } from 'obsidian';
 import {
   GUMROAD_CONFIG,
   GumroadTransport,
@@ -28,6 +28,14 @@ export class VaultValeSettingTab extends PluginSettingTab {
   constructor(app: App, plugin: never, host: VaultValeSettingsHost) {
     super(app, plugin);
     this.host = host;
+  }
+
+  private refreshSettingsUI(): void {
+    if (requireApiVersion('1.13.0')) {
+      this.update();
+    } else {
+      this.renderLegacy();
+    }
   }
 
   // Declarative Settings API (Obsidian 1.13.0+) for native rendering & settings search indexing.
@@ -69,7 +77,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
                   if (res.ok && res.state) {
                     await this.host.saveAndRefresh({ license: res.state });
                     new Notice(`VaultVale Pro activated (${res.state.planLabel}).`);
-                    this.update();
+                    this.refreshSettingsUI();
                   } else {
                     new Notice(res.error || 'License verification failed.');
                   }
@@ -83,7 +91,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
                       biome: 'meadow'
                     });
                     new Notice('License cleared on this device.');
-                    this.update();
+                    this.refreshSettingsUI();
                   });
                 });
               }
@@ -220,7 +228,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
       const chosen = String(value) as BiomeId;
       if (BIOMES[chosen]?.proOnly && !pro) {
         new Notice(`${BIOMES[chosen].name} requires VaultVale Pro.`);
-        this.update();
+        this.refreshSettingsUI();
         return;
       }
       await this.host.saveAndRefresh({ biome: chosen });
@@ -246,7 +254,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
       const on = Boolean(value);
       if (!pro) {
         new Notice('Custom homestead decor placement unlocks with VaultVale Pro.');
-        this.update();
+        this.refreshSettingsUI();
         return;
       }
       const others = s.placedDecor.filter((d) => d.kind !== 'lantern');
@@ -258,7 +266,7 @@ export class VaultValeSettingTab extends PluginSettingTab {
       const folder = key.slice('folder:'.length);
       if (!pro) {
         new Notice('Custom folder stratum mapping unlocks with VaultVale Pro.');
-        this.update();
+        this.refreshSettingsUI();
         return;
       }
       const nextMap = { ...s.customFolderStratums, [folder]: Number(value) as 0 | 1 | 2 | 3 };

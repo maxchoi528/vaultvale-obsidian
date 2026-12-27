@@ -658,6 +658,13 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
     super(app, plugin);
     this.host = host;
   }
+  refreshSettingsUI() {
+    if ((0, import_obsidian2.requireApiVersion)("1.13.0")) {
+      this.update();
+    } else {
+      this.renderLegacy();
+    }
+  }
   // Declarative Settings API (Obsidian 1.13.0+) for native rendering & settings search indexing.
   getSettingDefinitions() {
     const settings = this.host.settings;
@@ -694,7 +701,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
                   if (res.ok && res.state) {
                     await this.host.saveAndRefresh({ license: res.state });
                     new import_obsidian2.Notice(`VaultVale Pro activated (${res.state.planLabel}).`);
-                    this.update();
+                    this.refreshSettingsUI();
                   } else {
                     new import_obsidian2.Notice(res.error || "License verification failed.");
                   }
@@ -708,7 +715,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
                       biome: "meadow"
                     });
                     new import_obsidian2.Notice("License cleared on this device.");
-                    this.update();
+                    this.refreshSettingsUI();
                   });
                 });
               }
@@ -841,7 +848,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
       const chosen = String(value);
       if (BIOMES[chosen]?.proOnly && !pro) {
         new import_obsidian2.Notice(`${BIOMES[chosen].name} requires VaultVale Pro.`);
-        this.update();
+        this.refreshSettingsUI();
         return;
       }
       await this.host.saveAndRefresh({ biome: chosen });
@@ -867,7 +874,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
       const on = Boolean(value);
       if (!pro) {
         new import_obsidian2.Notice("Custom homestead decor placement unlocks with VaultVale Pro.");
-        this.update();
+        this.refreshSettingsUI();
         return;
       }
       const others = s.placedDecor.filter((d) => d.kind !== "lantern");
@@ -879,7 +886,7 @@ var VaultValeSettingTab = class extends import_obsidian2.PluginSettingTab {
       const folder = key.slice("folder:".length);
       if (!pro) {
         new import_obsidian2.Notice("Custom folder stratum mapping unlocks with VaultVale Pro.");
-        this.update();
+        this.refreshSettingsUI();
         return;
       }
       const nextMap = { ...s.customFolderStratums, [folder]: Number(value) };
